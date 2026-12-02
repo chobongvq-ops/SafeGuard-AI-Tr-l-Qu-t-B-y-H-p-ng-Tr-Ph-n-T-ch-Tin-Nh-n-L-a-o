@@ -1,18 +1,159 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SafeGuard AI</title>
-</head>
-<body>
-  <h2>SafeGuard AI</h2>
-  <p>Bản khung khởi tạo (Sprint 0).</p>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <form action="/check-contract" method="post">
-    <textarea name="content" rows="5" cols="45" placeholder="Nhập nội dung hợp đồng thử..."></textarea><br />
-    <button type="submit">Gửi kiểm tra</button>
-  </form>
+    <title>SafeGuard AI - Phân tích rủi ro</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 40px 20px;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            text-align: center;
+            color: #1d4ed8;
+        }
+
+        .description {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 220px;
+            padding: 15px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+            resize: vertical;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #2563eb;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 15px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .result {
+            margin-top: 25px;
+            padding: 20px;
+            background: #eff6ff;
+            border-left: 5px solid #2563eb;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .error {
+            margin-top: 25px;
+            padding: 20px;
+            background: #fef2f2;
+            border-left: 5px solid #dc2626;
+            border-radius: 8px;
+            color: #991b1b;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 25px;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>SafeGuard AI</h1>
+
+    <p class="description">
+        Hệ thống hỗ trợ nhận diện rủi ro từ hợp đồng thuê trọ,
+        tin nhắn và đường link nghi ngờ.
+    </p>
+
+    <form action="{{ url_for('check_contract') }}" method="POST">
+
+        <label for="content">
+            Nội dung cần kiểm tra
+        </label>
+
+        <textarea
+            id="content"
+            name="content"
+            placeholder="Dán nội dung hợp đồng thuê trọ, tin nhắn hoặc đường link nghi ngờ tại đây..."
+            required>{{ content|default('') }}</textarea>
+
+        <button type="submit">
+            Phân tích nội dung
+        </button>
+
+    </form>
+
+    {% if result %}
+    <div class="result">
+        <h3>Kết quả phân tích</h3>
+        <p>{{ result }}</p>
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="error">
+        <h3>Thông báo lỗi</h3>
+        <p>{{ error }}</p>
+    </div>
+    {% endif %}
+
+    <div class="footer">
+        SafeGuard AI - Hỗ trợ phòng tránh rủi ro trực tuyến
+    </div>
+
+</div>
+
 </body>
 </html>
 <section>
