@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -79,12 +78,93 @@
 
         .result {
             margin-top: 25px;
-            padding: 20px;
+            padding: 22px;
             background: #eff6ff;
             border-left: 5px solid #2563eb;
             border-radius: 8px;
             overflow-wrap: anywhere;
-            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+
+        .result.risk-high {
+            background: #fef2f2;
+            border-left-color: #dc2626;
+        }
+
+        .result.risk-medium {
+            background: #fffbeb;
+            border-left-color: #d97706;
+        }
+
+        .result.risk-low {
+            background: #f0fdf4;
+            border-left-color: #16a34a;
+        }
+
+        .result-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .result-header h3 {
+            margin: 0;
+        }
+
+        .risk-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-weight: bold;
+            font-size: 14px;
+            color: #fff;
+            background: #2563eb;
+        }
+
+        .risk-high .risk-badge {
+            background: #dc2626;
+        }
+
+        .risk-medium .risk-badge {
+            background: #d97706;
+        }
+
+        .risk-low .risk-badge {
+            background: #16a34a;
+        }
+
+        .meta-line {
+            font-size: 14px;
+            color: #475569;
+            margin: 6px 0 12px;
+        }
+
+        .section-title {
+            margin: 16px 0 8px;
+            font-size: 15px;
+            color: #0f172a;
+        }
+
+        .warning-list, .recommendation-list {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .warning-list li, .recommendation-list li {
+            margin-bottom: 8px;
+        }
+
+        .matched-snippet {
+            display: inline-block;
+            margin-top: 3px;
+            padding: 2px 8px;
+            background: rgba(15, 23, 42, 0.06);
+            border-radius: 4px;
+            font-size: 13px;
+            color: #334155;
         }
 
         .error {
@@ -135,9 +215,50 @@
     </form>
 
     {% if result %}
-    <div class="result">
+    <div class="result {{ result.badge_class|default('') }}">
+        {% if result is mapping %}
+        <div class="result-header">
+            <h3>Kết quả phân tích</h3>
+            <span class="risk-badge">
+                {{ result.status_label }} ({{ result.risk_score }}/100)
+            </span>
+        </div>
+
+        <p class="meta-line">
+            <strong>Phân loại:</strong> {{ result.type_label }} |
+            <strong>Mức độ rủi ro:</strong> {{ result.risk_level }}
+        </p>
+
+        <p><strong>Đánh giá tổng quan:</strong> {{ result.summary }}</p>
+
+        <h4 class="section-title">Dấu hiệu / Lý do cảnh báo ({{ result.warning_count }})</h4>
+        {% if result.warnings %}
+        <ul class="warning-list">
+            {% for w in result.warnings %}
+            <li>
+                <strong>[{{ w.severity }}] {{ w.title }}:</strong> {{ w.detail }}
+                {% if w.matched_text %}
+                <br><span class="matched-snippet">Từ khóa/câu chữ khớp: "{{ w.matched_text }}"</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p>Không phát hiện dấu hiệu lừa đảo hoặc điều khoản bất thường rõ rệt.</p>
+        {% endif %}
+
+        <h4 class="section-title">Gợi ý xử lý an toàn</h4>
+        {% if result.recommendations %}
+        <ul class="recommendation-list">
+            {% for rec in result.recommendations %}
+            <li>{{ rec }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% else %}
         <h3>Kết quả phân tích</h3>
         <p>{{ result }}</p>
+        {% endif %}
     </div>
     {% endif %}
 
@@ -154,11 +275,11 @@
 
 </div>
 
-
-<section id="lich-su-gia" style="margin:20px auto;max-width:800px;padding:12px;border:1px solid #ccc;border-radius:8px;background:#fff">
+<section id="lich-su-gia" style="margin:20px auto;max-width:850px;padding:16px 20px;border:1px solid #cbd5e1;border-radius:12px;background:#fff">
   <h3>Lịch sử kiểm tra gần đây</h3>
   <ul id="history-list"></ul>
 </section>
+
 <script>
 async function loadGiaHistory() {
   const el = document.getElementById("history-list");
@@ -184,5 +305,3 @@ document.addEventListener("click", e => {
 
 </body>
 </html>
-
-<div id='history-box'><h3>Lich su kiem tra</h3><ul id='history-list'></ul></div><script>fetch('/history').then(r=>r.json()).then(d=>{document.getElementById('history-list').innerHTML=(d.history||[]).map(i=>'<li>['+(i.content_type||'')+'] '+(i.risk_level||'')+' - '+(i.input_text||'').slice(0,60)+'</li>').join('')})</script>

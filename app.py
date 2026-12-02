@@ -1,243 +1,172 @@
 """
 SafeGuard AI - Flask Web Application (app.py)
-Đã tích hợp phân tích rủi ro và gợi ý xử lý từ main.py (Jira: N2SA-19).
+Tích hợp phân tích rủi ro từ main.py và hiển thị kết quả trên templates/index.html.
 """
 
-from typing import Optional, Tuple
-from flask import Flask, Response, jsonify, render_template, request
-from main import (
-    analyze_contract_text,
-    analyze_link_url,
-    analyze_message_text,
-)
+import re
+from typing import Any, Dict, Optional, Tuple
+from flask import Flask, jsonify, render_template, request
+from main import analyze_contract_text, analyze_link_url, analyze_message_text
+
+try:
+    from database import get_check_history, save_check_history
+except Exception:
+    get_check_history = None
+    save_check_history = None
 
 app = Flask(__name__)
-
-# Giới hạn dữ liệu đầu vào tối đa 10MB
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
-# Hiển thị tiếng Việt có dấu trực tiếp trong JSON trả về
 app.config["JSON_AS_ASCII"] = False
 if hasattr(app, "json"):
     app.json.ensure_ascii = False
 
+_URL_RE = re.compile(
+    r"^(https?://|www\.)\S+$|^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(/[^\s]*)?$",
+    re.IGNORECASE,
+)
+_CONTRACT_HINTS = (
+    "hợp đồng", "hop dong", "thuê trọ", "thue tro", "thuê phòng", "thuê nhà",
+    "tiền cọc", "đặt cọc", "cọc giữ chỗ", "hoàn cọc", "chủ trọ", "chủ nhà",
+    "bên a", "bên b", "tiền phòng", "giá điện", "giá nước", "tạm trú",
+)
 
-def _extract_text_input(
-    field_names: Tuple[str, ...], empty_error_message: str
-) -> Tuple[Optional[str], Optional[Tuple[Response, int]]]:
-    """
-    Trích xuất và kiểm tra tính hợp lệ của dữ liệu đầu vào (hỗ trợ cả Form và JSON).
-    Xử lý an toàn trường hợp thiếu trường, rỗng hoặc sai kiểu dữ liệu.
-    """
-    raw_value = None
-    found = False
 
+def _detect_and_analyze(content: str, forced_type: Optional[str] = None) -> Dict[str, Any]:
+    cleaned = content.strip()
+    if forced_type == "link":
+        return analyze_link_url(cleaned)
+    if forced_type == "message":
+        return analyze_message_text(cleaned)
+    if forced_type == "contract":
+        return analyze_contract_text(cleaned)
+    if "\n" not in cleaned and " " not in cleaned and _URL_RE.match(cleaned):
+        return analyze_link_url(cleaned)
+    if any(h in cleaned.lower() for h in _CONTRACT_HINTS):
+        return analyze_contract_text(cleaned)
+    return analyze_message_text(cleaned)
+
+
+def _normalize_result(raw: Dict[str, Any]) -> Dict[str, Any]:
+    risk_level = str(raw.get("risk_level") or "Thấp")
+    content_type = str(raw.get("type") or raw.get("input_type") or "contract")
+    type_labels = {
+        "contract": "Hợp đồng thuê trọ",
+        "message": "Tin nhắn / Thông báo",
+        "link": "Đường dẫn (URL)",
+    }
+    if risk_level == "Cao":
+        status_label, badge_class = "Nguy hiểm — Rủi ro Cao", "risk-high"
+    elif risk_level == "Trung bình":
+        status_label, badge_class = "Cảnh báo — Rủi ro Trung bình", "risk-medium"
+    else:
+        status_label, badge_class = "An toàn — Rủi ro Thấp", "risk-low"
+
+    warnings = raw.get("warnings") if isinstance(raw.get("warnings"), list) else []
+    recommendations = raw.get("recommendations") if isinstance(raw.get("recommendations"), list) else []
+    summary = str(raw.get("summary") or raw.get("message") or "")
+
+    res = dict(raw)
+    res.update({
+        "success": bool(raw.get("success", True)),
+        "type": content_type,
+        "type_label": type_labels.get(content_type, "Nội dung kiểm tra"),
+        "risk_level": risk_level,
+        "risk_score": int(raw.get("risk_score") or 0),
+        "status_label": status_label,
+        "badge_class": badge_class,
+        "summary": summary,
+        "message": summary,
+        "warnings": warnings,
+        "warning_count": len(warnings),
+        "recommendations": recommendations,
+    })
+    return res
+
+
+def _persist_history(content_type: str, input_text: str, result: Dict[str, Any]) -> None:
+    if not save_check_history or not result.get("success"):
+        return
+    try:
+        warnings = result.get("warnings") or []
+        first_title = warnings[0].get("title", "") if warnings and isinstance(warnings[0], dict) else ""
+        save_check_history(
+            content_type=content_type,
+            input_text=input_text,
+            risk_level=result.get("risk_level", "Thấp"),
+            warning_summary=first_title or result.get("summary", ""),
+        )
+    except Exception:
+        pass
+
+
+def _handle_analysis(default_type: str, field_names: Tuple[str, ...], empty_msg: str):
     if request.is_json:
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
-            return None, (
-                jsonify(
-                    {
-                        "success": False,
-                        "status": "error",
-                        "message": "Dữ liệu JSON gửi lên không hợp lệ.",
-                    }
-                ),
-                400,
-            )
-        for name in field_names:
-            if name in payload:
-                raw_value = payload.get(name)
-                found = True
-                break
-    else:
-        for name in field_names:
-            if name in request.form:
-                raw_value = request.form.get(name)
-                found = True
-                break
+            return jsonify({"success": False, "status": "error", "message": "Dữ liệu JSON không hợp lệ."}), 400
+        raw_val = next((payload[k] for k in field_names if k in payload), None)
+        if not isinstance(raw_val, str) or not raw_val.strip():
+            return jsonify({"success": False, "status": "error", "message": empty_msg}), 400
+        cleaned = raw_val.strip()
+        forced = "contract" if default_type == "auto" else default_type
+        result = _normalize_result(_detect_and_analyze(cleaned, forced_type=forced))
+        _persist_history(result["type"], cleaned, result)
+        return jsonify(result), (200 if result["success"] else 400)
 
-    if not found or raw_value is None:
-        return None, (
-            jsonify(
-                {
-                    "success": False,
-                    "status": "error",
-                    "message": empty_error_message,
-                }
-            ),
-            400,
-        )
-
-    if not isinstance(raw_value, str):
-        return None, (
-            jsonify(
-                {
-                    "success": False,
-                    "status": "error",
-                    "message": "Dữ liệu đầu vào phải là chuỗi văn bản hợp lệ.",
-                }
-            ),
-            400,
-        )
-
-    cleaned = raw_value.strip()
+    cleaned = next((request.form.get(k, "").strip() for k in field_names if request.form.get(k, "").strip()), "")
     if not cleaned:
-        return None, (
-            jsonify(
-                {
-                    "success": False,
-                    "status": "error",
-                    "message": empty_error_message,
-                }
-            ),
-            400,
+        return render_template("index.html", content="", result=None, error=empty_msg)
+    try:
+        forced = (request.form.get("content_type") or "").strip().lower() or (
+            None if default_type == "auto" else default_type
         )
-
-    return cleaned, None
+        raw = _detect_and_analyze(cleaned, forced_type=forced)
+        if not raw.get("success"):
+            return render_template("index.html", content=cleaned, result=None, error=raw.get("message") or empty_msg)
+        result = _normalize_result(raw)
+        _persist_history(result["type"], cleaned, result)
+        return render_template("index.html", content=cleaned, result=result, error=None)
+    except Exception:
+        return render_template("index.html", content=cleaned, result=None, error="Đã xảy ra lỗi khi xử lý.")
 
 
 @app.errorhandler(413)
 def handle_large_payload(_error):
-    """Xử lý khi nội dung gửi lên vượt quá giới hạn 10MB."""
-    return (
-        jsonify(
-            {
-                "success": False,
-                "status": "error",
-                "message": "Nội dung gửi lên vượt quá giới hạn cho phép (10MB).",
-            }
-        ),
-        413,
-    )
+    msg = "Nội dung gửi lên vượt quá giới hạn cho phép (10MB)."
+    if request.is_json:
+        return jsonify({"success": False, "status": "error", "message": msg}), 413
+    return render_template("index.html", content="", result=None, error=msg), 413
 
 
 @app.route("/")
 def index():
-    """Trang chủ SafeGuard AI."""
-    return render_template("index.html")
-
+    return render_template("index.html", content="", result=None, error=None)
 
 
 @app.route("/check-contract", methods=["POST"])
 def check_contract():
-    """Tiếp nhận và hiển thị nội dung hợp đồng thuê trọ."""
-
-    content = request.form.get("content", "").strip()
-
-    if not content:
-        return render_template(
-            "index.html",
-            content=content,
-            result=None,
-            error="Vui lòng nhập nội dung hợp đồng."
-        )
-
-    try:
-        # TODO: Tích hợp hàm phân tích thực tế từ main.py
-        result = (
-            "Đã tiếp nhận nội dung hợp đồng thành công. "
-            "Chức năng phân tích rủi ro đang được tích hợp."
-        )
-
-        return render_template(
-            "index.html",
-            content=content,
-            result=result,
-            error=None
-        )
-
-    except Exception:
-        return render_template(
-            "index.html",
-            content=content,
-            result=None,
-            error="Đã xảy ra lỗi trong quá trình xử lý. Vui lòng thử lại."
-        )
-
-    """Tiếp nhận và phân tích nội dung hợp đồng thuê trọ qua main.py."""
-    content, error_resp = _extract_text_input(
-        ("content",), "Vui lòng nhập nội dung hợp đồng."
-    )
-    if error_resp:
-        return error_resp
-
-    result = analyze_contract_text(content)
-    status_code = 200 if result.get("success") else 400
-
-    if isinstance(result, dict) and result.get("success"):
-        try:
-            save_check_history(
-                content_type="check",
-                input_text=str(locals().get("content") or locals().get("url") or locals().get("text") or ""),
-                risk_level=result.get("risk_level", "SAFE"),
-                warning_summary=result.get("warning_summary") or result.get("summary") or "",
-            )
-        except Exception:
-            pass
-    return jsonify(result), status_code
+    return _handle_analysis("auto", ("content",), "Vui lòng nhập nội dung cần kiểm tra.")
 
 
 @app.route("/check-message", methods=["POST"])
 def check_message():
-    """Tiếp nhận và phân tích nội dung tin nhắn nghi ngờ lừa đảo qua main.py."""
-    content, error_resp = _extract_text_input(
-        ("content", "message"), "Vui lòng nhập nội dung tin nhắn."
-    )
-    if error_resp:
-        return error_resp
-
-    result = analyze_message_text(content)
-    status_code = 200 if result.get("success") else 400
-
-    if isinstance(result, dict) and result.get("success"):
-        try:
-            save_check_history(
-                content_type="check",
-                input_text=str(locals().get("content") or locals().get("url") or locals().get("text") or ""),
-                risk_level=result.get("risk_level", "SAFE"),
-                warning_summary=result.get("warning_summary") or result.get("summary") or "",
-            )
-        except Exception:
-            pass
-    return jsonify(result), status_code
+    return _handle_analysis("message", ("content", "message"), "Vui lòng nhập nội dung tin nhắn.")
 
 
 @app.route("/check-link", methods=["POST"])
 def check_link():
-    """Tiếp nhận và phân tích đường dẫn (URL) nghi ngờ qua main.py."""
-    url, error_resp = _extract_text_input(
-        ("url", "link", "content"), "Vui lòng nhập đường link."
-    )
-    if error_resp:
-        return error_resp
-
-    result = analyze_link_url(url)
-    status_code = 200 if result.get("success") else 400
-
-    if isinstance(result, dict) and result.get("success"):
-        try:
-            save_check_history(
-                content_type="check",
-                input_text=str(locals().get("content") or locals().get("url") or locals().get("text") or ""),
-                risk_level=result.get("risk_level", "SAFE"),
-                warning_summary=result.get("warning_summary") or result.get("summary") or "",
-            )
-        except Exception:
-            pass
-    return jsonify(result), status_code
-
+    return _handle_analysis("link", ("url", "link", "content"), "Vui lòng nhập đường link.")
 
 
 @app.route("/history", methods=["GET"])
 def api_history():
-    rows = get_check_history(limit=10)
-    return jsonify({"success": True, "history": [dict(r) for r in rows]})
+    if not get_check_history:
+        return jsonify({"success": True, "history": []})
+    try:
+        return jsonify({"success": True, "history": [dict(r) for r in get_check_history(limit=10)]})
+    except Exception:
+        return jsonify({"success": True, "history": []})
 
 
 if __name__ == "__main__":
     app.run(debug=True)
-
-@app.route('/history', methods=['GET'])
-def api_history():
-    from database import get_check_history
-    return jsonify({'success': True, 'history': [dict(x) for x in get_check_history(limit=10)]})
