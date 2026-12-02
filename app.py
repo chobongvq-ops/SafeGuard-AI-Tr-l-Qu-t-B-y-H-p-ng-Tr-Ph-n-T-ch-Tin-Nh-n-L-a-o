@@ -13,25 +13,43 @@ def index():
     return render_template("index.html")
 
 
+
 @app.route("/check-contract", methods=["POST"])
 def check_contract():
-    """Tiếp nhận nội dung hợp đồng thuê trọ."""
+    """Tiếp nhận và hiển thị nội dung hợp đồng thuê trọ."""
 
     content = request.form.get("content", "").strip()
 
     if not content:
-        return jsonify({
-            "success": False,
-            "message": "Vui lòng nhập nội dung hợp đồng."
-        }), 400
+        return render_template(
+            "index.html",
+            content=content,
+            result=None,
+            error="Vui lòng nhập nội dung hợp đồng."
+        )
 
-    # TODO: Gọi hàm phân tích từ main.py
+    try:
+        # TODO: Tích hợp hàm phân tích thực tế từ main.py
+        result = (
+            "Đã tiếp nhận nội dung hợp đồng thành công. "
+            "Chức năng phân tích rủi ro đang được tích hợp."
+        )
 
-    return jsonify({
-        "success": True,
-        "type": "contract",
-        "message": "Đã tiếp nhận hợp đồng."
-    })
+        return render_template(
+            "index.html",
+            content=content,
+            result=result,
+            error=None
+        )
+
+    except Exception:
+        return render_template(
+            "index.html",
+            content=content,
+            result=None,
+            error="Đã xảy ra lỗi trong quá trình xử lý. Vui lòng thử lại."
+        )
+
 
 
 @app.route("/check-message", methods=["POST"])
