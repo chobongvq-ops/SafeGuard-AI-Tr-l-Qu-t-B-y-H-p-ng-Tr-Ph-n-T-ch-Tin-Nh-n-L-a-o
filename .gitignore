@@ -1,0 +1,4 @@
+safeguard_ai.db
+database.db
+*.db
+__pycache__/

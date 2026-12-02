@@ -154,5 +154,35 @@
 
 </div>
 
+
+<section id="lich-su-gia" style="margin:20px auto;max-width:800px;padding:12px;border:1px solid #ccc;border-radius:8px;background:#fff">
+  <h3>Lịch sử kiểm tra gần đây</h3>
+  <ul id="history-list"></ul>
+</section>
+<script>
+async function loadGiaHistory() {
+  const el = document.getElementById("history-list");
+  if (!el) return;
+  try {
+    const r = await fetch("/history");
+    const d = await r.json();
+    const arr = d.history || [];
+    el.innerHTML = arr.length
+      ? arr.map(i => "<li><b>[" + (i.content_type || "") + "]</b> " + (i.risk_level || "") + " - " + (i.input_text || "").slice(0, 70) + (i.warning_summary ? " | " + i.warning_summary : "") + "</li>").join("")
+      : "<li>Chưa có lịch sử.</li>";
+  } catch (e) {
+    el.innerHTML = "<li>Chưa tải được lịch sử.</li>";
+  }
+}
+document.addEventListener("DOMContentLoaded", loadGiaHistory);
+document.addEventListener("click", e => {
+  if (e.target && (e.target.tagName === "BUTTON" || e.target.type === "submit")) {
+    setTimeout(loadGiaHistory, 700);
+  }
+});
+</script>
+
 </body>
 </html>
+
+<div id='history-box'><h3>Lich su kiem tra</h3><ul id='history-list'></ul></div><script>fetch('/history').then(r=>r.json()).then(d=>{document.getElementById('history-list').innerHTML=(d.history||[]).map(i=>'<li>['+(i.content_type||'')+'] '+(i.risk_level||'')+' - '+(i.input_text||'').slice(0,60)+'</li>').join('')})</script>

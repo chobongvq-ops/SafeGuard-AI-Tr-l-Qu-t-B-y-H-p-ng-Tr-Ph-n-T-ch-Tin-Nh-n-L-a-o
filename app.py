@@ -163,6 +163,17 @@ def check_contract():
 
     result = analyze_contract_text(content)
     status_code = 200 if result.get("success") else 400
+
+    if isinstance(result, dict) and result.get("success"):
+        try:
+            save_check_history(
+                content_type="check",
+                input_text=str(locals().get("content") or locals().get("url") or locals().get("text") or ""),
+                risk_level=result.get("risk_level", "SAFE"),
+                warning_summary=result.get("warning_summary") or result.get("summary") or "",
+            )
+        except Exception:
+            pass
     return jsonify(result), status_code
 
 
@@ -177,6 +188,17 @@ def check_message():
 
     result = analyze_message_text(content)
     status_code = 200 if result.get("success") else 400
+
+    if isinstance(result, dict) and result.get("success"):
+        try:
+            save_check_history(
+                content_type="check",
+                input_text=str(locals().get("content") or locals().get("url") or locals().get("text") or ""),
+                risk_level=result.get("risk_level", "SAFE"),
+                warning_summary=result.get("warning_summary") or result.get("summary") or "",
+            )
+        except Exception:
+            pass
     return jsonify(result), status_code
 
 
@@ -191,8 +213,31 @@ def check_link():
 
     result = analyze_link_url(url)
     status_code = 200 if result.get("success") else 400
+
+    if isinstance(result, dict) and result.get("success"):
+        try:
+            save_check_history(
+                content_type="check",
+                input_text=str(locals().get("content") or locals().get("url") or locals().get("text") or ""),
+                risk_level=result.get("risk_level", "SAFE"),
+                warning_summary=result.get("warning_summary") or result.get("summary") or "",
+            )
+        except Exception:
+            pass
     return jsonify(result), status_code
+
+
+
+@app.route("/history", methods=["GET"])
+def api_history():
+    rows = get_check_history(limit=10)
+    return jsonify({"success": True, "history": [dict(r) for r in rows]})
 
 
 if __name__ == "__main__":
     app.run(debug=True)
+
+@app.route('/history', methods=['GET'])
+def api_history():
+    from database import get_check_history
+    return jsonify({'success': True, 'history': [dict(x) for x in get_check_history(limit=10)]})
