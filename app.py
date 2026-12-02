@@ -120,7 +120,6 @@ def index():
 
 @app.route("/check-contract", methods=["POST"])
 def check_contract():
-<<<<<<< HEAD
     """Tiếp nhận và hiển thị nội dung hợp đồng thuê trọ."""
 
     content = request.form.get("content", "").strip()
@@ -155,7 +154,6 @@ def check_contract():
             error="Đã xảy ra lỗi trong quá trình xử lý. Vui lòng thử lại."
         )
 
-=======
     """Tiếp nhận và phân tích nội dung hợp đồng thuê trọ qua main.py."""
     content, error_resp = _extract_text_input(
         ("content",), "Vui lòng nhập nội dung hợp đồng."
@@ -166,7 +164,6 @@ def check_contract():
     result = analyze_contract_text(content)
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
->>>>>>> 68eb8ac7a0de1d97a5089ad7eca58549d0479e0e
 
 
 @app.route("/check-message", methods=["POST"])
