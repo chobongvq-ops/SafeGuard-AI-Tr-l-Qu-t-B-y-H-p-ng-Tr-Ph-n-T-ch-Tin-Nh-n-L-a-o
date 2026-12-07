@@ -520,4 +520,37 @@
     })();
   </script>
 </body>
+<<<<<<< HEAD
 </html>
+=======
+</html>
+<section>
+  <h2>Lịch sử kiểm tra</h2>
+  {% if history_items %}
+    <table border="1" cellpadding="6" cellspacing="0">
+      <thead>
+        <tr>
+          <th>Thời gian</th>
+          <th>Loại</th>
+          <th>Nội dung</th>
+          <th>Mức rủi ro</th>
+          <th>Tóm tắt cảnh báo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in history_items %}
+          <tr>
+            <td>{{ item.created_at }}</td>
+            <td>{{ item.content_type }}</td>
+            <td>{{ item.input_text }}</td>
+            <td>{{ item.risk_level }}</td>
+            <td>{{ item.warning_summary }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Chưa có lịch sử kiểm tra nào.</p>
+  {% endif %}
+</section>
+>>>>>>> origin/main
