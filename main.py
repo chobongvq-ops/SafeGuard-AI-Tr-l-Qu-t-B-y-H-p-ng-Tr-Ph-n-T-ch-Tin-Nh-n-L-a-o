@@ -86,6 +86,47 @@ class SafeGuardAnalyzer:
         "đơn phương",
     ]
 
+    SCAM_PHRASES = (
+        "bấm vào link",
+        "nhấn vào link",
+        "truy cập đường dẫn",
+        "cung cấp mã otp",
+        "nhập mã otp",
+        "nhập mật khẩu",
+        "xác thực tài khoản ngay",
+        "tài khoản sẽ bị khóa",
+        "nhận thưởng ngay",
+        "trúng giải",
+        "vay không cần thế chấp",
+        "giải ngân nhanh",
+    )
+
+    SAFE_MESSAGE_CUES = (
+        "không gửi link",
+        "không gửi đường dẫn",
+        "không yêu cầu cung cấp",
+        "không yêu cầu nhập",
+        "không bao giờ hỏi",
+        "tại chi nhánh",
+        "trực tiếp trên ứng dụng",
+        "kênh chính thức",
+        "cảm ơn quý khách",
+        "chúc quý khách",
+    )
+
+    _SAFE_CONTEXT_PHRASES = (
+        "không gửi link",
+        "không gửi đường dẫn",
+        "không yêu cầu",
+        "không cung cấp",
+        "không chia sẻ",
+        "không bao giờ hỏi",
+        "cảnh báo lừa đảo",
+        "cảnh báo giả mạo",
+        "tại chi nhánh",
+        "trực tiếp trên ứng dụng",
+    )
+
     def __init__(self) -> None:
         self.contract_rules: List[Dict[str, Any]] = [
             {
@@ -137,11 +178,36 @@ class SafeGuardAnalyzer:
         host_only = host.split(":", 1)[0].strip("[]")
         return bool(re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", host_only))
 
+    @staticmethod
+    def _has_keyword(lowered: str, kw: str) -> bool:
+        if kw == "otp":
+            return bool(re.search(r"(?<![a-z0-9_])otp(?![a-z0-9_])", lowered))
+        return kw in lowered
+
+    def _is_negated_or_warning_context(self, lowered: str, kw: str) -> bool:
+        idx = lowered.find(kw)
+        if idx == -1:
+            return False
+        window_start = max(0, idx - 45)
+        window_end = min(len(lowered), idx + len(kw) + 45)
+        snippet = lowered[window_start:window_end]
+        return any(phrase in snippet for phrase in self._SAFE_CONTEXT_PHRASES)
+
+    @staticmethod
+    def _extract_urls(text: str) -> List[str]:
+        return re.findall(r"(?:https?://|www\.)[^\s]+", text or "", flags=re.IGNORECASE)
+
     def _detect_type(
         self, text: str, mode: str, explicit_type: Optional[str] = None
     ) -> str:
         if explicit_type and str(explicit_type).strip():
-            return str(explicit_type).strip().lower()
+            norm_exp = str(explicit_type).strip().lower()
+            if norm_exp in ("contract", "hop_dong", "hợp đồng"):
+                return "contract"
+            if norm_exp in ("link", "url"):
+                return "link"
+            if norm_exp in ("message", "tin_nhan", "tin nhắn"):
+                return "message"
         norm_mode = (mode or "message").strip().lower()
         if norm_mode in ("contract", "hop_dong", "hợp đồng"):
             return "contract"
@@ -235,21 +301,54 @@ class SafeGuardAnalyzer:
         recommendations: List[str] = []
         matched: List[str] = []
 
-        for rule in self.contract_rules:
-            if rule["keyword"] in lowered:
-                matched.append(rule["keyword"])
-                warnings.append(
-                    {
-                        "code": "CONTRACT_RULE",
-                        "level": rule["level"],
-                        "message": rule["warning"],
-                    }
-                )
-                if rule["advice"] not in recommendations:
-                    recommendations.append(rule["advice"])
+        if resp_type == "contract":
+            for rule in self.contract_rules:
+                if self._has_keyword(lowered, rule["keyword"]):
+                    matched.append(rule["keyword"])
+                    warnings.append(
+                        {
+                            "code": "CONTRACT_RULE",
+                            "level": rule["level"],
+                            "message": rule["warning"],
+                        }
+                    )
+                    if rule["advice"] not in recommendations:
+                        recommendations.append(rule["advice"])
 
-        high_hits = [kw for kw in self.HIGH_KEYWORDS if kw in lowered]
-        med_hits = [kw for kw in self.MEDIUM_KEYWORDS if kw in lowered]
+        high_hits = [
+            kw
+            for kw in self.HIGH_KEYWORDS
+            if self._has_keyword(lowered, kw)
+            and not self._is_negated_or_warning_context(lowered, kw)
+        ]
+        med_hits = [
+            kw
+            for kw in self.MEDIUM_KEYWORDS
+            if self._has_keyword(lowered, kw)
+            and not self._is_negated_or_warning_context(lowered, kw)
+        ]
+
+        scam_phrase_hits = [
+            phrase for phrase in self.SCAM_PHRASES if phrase in lowered
+        ]
+        for phrase in scam_phrase_hits:
+            if phrase not in matched:
+                matched.append(phrase)
+            warnings.append(
+                {
+                    "code": "SCAM_PATTERN",
+                    "level": "Cao",
+                    "message": f"Phát hiện mẫu câu lừa đảo/thao túng: '{phrase}'.",
+                }
+            )
+
+        for found_url in self._extract_urls(text):
+            link_level, link_warns, _ = self._analyze_link(found_url)
+            if link_level != "Thấp":
+                for lw in link_warns:
+                    if lw["code"] not in matched:
+                        matched.append(lw["code"])
+                    warnings.append(lw)
 
         urgent_tokens = ("gấp", "ngay", "liền", "khẩn cấp", "lập tức")
         money_tokens = (
@@ -264,8 +363,10 @@ class SafeGuardAnalyzer:
         )
         if (
             not high_hits
+            and not scam_phrase_hits
             and any(u in lowered for u in urgent_tokens)
             and any(m in lowered for m in money_tokens)
+            and not any(p in lowered for p in ("không gửi link", "không yêu cầu"))
         ):
             high_hits.append("yêu cầu gấp liên quan tiền/tài khoản")
 
@@ -293,14 +394,6 @@ class SafeGuardAnalyzer:
 
         if any(w.get("level") == "Cao" for w in warnings):
             risk_level = "Cao"
-            while len(warnings) < 3:
-                warnings.append(
-                    {
-                        "code": "HIGH_RISK_ADVICE",
-                        "level": "Cao",
-                        "message": "Cảnh báo: cần xác minh kỹ trước khi chuyển tiền, đặt cọc hoặc cung cấp thông tin.",
-                    }
-                )
             for rec in (
                 "Không chuyển tiền, đặt cọc hoặc cung cấp mã OTP/mật khẩu khi chưa xác thực.",
                 "Kiểm tra kỹ danh tính người gửi hoặc tính pháp lý qua kênh chính thức.",
@@ -334,6 +427,140 @@ class SafeGuardAnalyzer:
 
         return risk_level, warnings, recommendations, matched
 
+    def _calculate_risk_assessment(
+        self,
+        cleaned_text: str,
+        resp_type: str,
+        detected_level: str,
+        warnings: List[Dict[str, str]],
+        matched: List[str],
+    ) -> Tuple[int, str, List[Dict[str, Any]]]:
+        """Tính điểm rủi ro động (0..100), đồng bộ mức độ và bảng phân rã."""
+        lowered = cleaned_text.lower()
+        breakdown: List[Dict[str, Any]] = []
+        signal_points = 0
+
+        if not cleaned_text:
+            return 0, "Thấp", breakdown
+
+        if resp_type == "link":
+            for w in warnings:
+                code = w.get("code", "LINK_WARNING")
+                lvl = w.get("level", "Trung bình")
+                pts = 25 if lvl == "Cao" else 12
+                signal_points += pts
+                breakdown.append(
+                    {"factor": code, "points": pts, "message": w.get("message", "")}
+                )
+            if not breakdown and detected_level == "Cao":
+                signal_points = 10
+                breakdown.append(
+                    {
+                        "factor": "LINK_HIGH_RISK",
+                        "points": 10,
+                        "message": "Liên kết có dấu hiệu rủi ro cao.",
+                    }
+                )
+        else:
+            contract_high = sum(
+                1
+                for w in warnings
+                if w.get("code") == "CONTRACT_RULE" and w.get("level") == "Cao"
+            )
+            contract_med = sum(
+                1
+                for w in warnings
+                if w.get("code") == "CONTRACT_RULE" and w.get("level") != "Cao"
+            )
+            high_kw_count = sum(
+                1
+                for kw in self.HIGH_KEYWORDS
+                if self._has_keyword(lowered, kw)
+                and not self._is_negated_or_warning_context(lowered, kw)
+            )
+            scam_phrase_count = sum(
+                1 for phrase in self.SCAM_PHRASES if phrase in lowered
+            )
+            inferred_urgent_money = (
+                1
+                if (
+                    high_kw_count == 0
+                    and scam_phrase_count == 0
+                    and "yêu cầu gấp liên quan tiền/tài khoản" in matched
+                )
+                else 0
+            )
+            med_kw_count = sum(
+                1
+                for kw in self.MEDIUM_KEYWORDS
+                if self._has_keyword(lowered, kw)
+                and not self._is_negated_or_warning_context(lowered, kw)
+            )
+            long_text_bonus = 1 if len(cleaned_text) > 180 else 0
+
+            if contract_high:
+                pts = contract_high * 12
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "contract_high_rules",
+                        "count": contract_high,
+                        "points": pts,
+                    }
+                )
+            if contract_med:
+                pts = contract_med * 6
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "contract_medium_rules",
+                        "count": contract_med,
+                        "points": pts,
+                    }
+                )
+            total_high = high_kw_count + scam_phrase_count + inferred_urgent_money
+            if total_high:
+                pts = total_high * 8
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "high_risk_signals",
+                        "count": total_high,
+                        "points": pts,
+                    }
+                )
+            if med_kw_count:
+                pts = med_kw_count * 4
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "medium_risk_keywords",
+                        "count": med_kw_count,
+                        "points": pts,
+                    }
+                )
+            if long_text_bonus and not breakdown:
+                signal_points += 5
+                breakdown.append(
+                    {
+                        "factor": "long_text_review",
+                        "count": 1,
+                        "points": 5,
+                    }
+                )
+
+        if detected_level == "Cao":
+            risk_score = max(70, min(100, 64 + signal_points))
+            final_level = "Cao"
+        elif detected_level == "Trung bình":
+            risk_score = max(40, min(69, 36 + signal_points))
+            final_level = "Trung bình"
+        else:
+            risk_score = 0
+            final_level = "Thấp"
+
+        return risk_score, final_level, breakdown
+
     def analyze(
         self,
         text: str,
@@ -345,25 +572,34 @@ class SafeGuardAnalyzer:
         db_content_type = "contract" if resp_type == "contract" else "message"
 
         if resp_type == "link":
-            risk_level, warnings, recommendations = self._analyze_link(cleaned)
+            detected_level, warnings, recommendations = self._analyze_link(cleaned)
             matched: List[str] = [w["code"] for w in warnings]
         else:
-            risk_level, warnings, recommendations, matched = self._analyze_text(
+            detected_level, warnings, recommendations, matched = self._analyze_text(
                 cleaned, resp_type
             )
 
+        risk_score, risk_level, score_breakdown = self._calculate_risk_assessment(
+            cleaned_text=cleaned,
+            resp_type=resp_type,
+            detected_level=detected_level,
+            warnings=warnings,
+            matched=matched,
+        )
+
         if risk_level == "Thấp":
-            risk_score = 0
-            summary = "Nội dung an toàn, chưa phát hiện dấu hiệu rủi ro."
+            summary = "Tin nhắn/nội dung an toàn, chưa phát hiện dấu hiệu lừa đảo hay rủi ro."
         elif risk_level == "Trung bình":
-            risk_score = min(79, 50 + len(warnings) * 5)
             summary = (
-                warnings[0]["message"] if warnings else "Nội dung có yếu tố cần lưu ý."
+                warnings[0]["message"]
+                if warnings
+                else "Nội dung có yếu tố cần lưu ý trước khi xác nhận."
             )
         else:
-            risk_score = min(100, 85 + len(warnings) * 3)
             summary = (
-                warnings[0]["message"] if warnings else "Phát hiện dấu hiệu rủi ro cao."
+                warnings[0]["message"]
+                if warnings
+                else "Phát hiện dấu hiệu tin nhắn lừa đảo / rủi ro cao."
             )
 
         return {
@@ -374,6 +610,7 @@ class SafeGuardAnalyzer:
             "input_text": cleaned,
             "risk_level": risk_level,
             "risk_score": risk_score,
+            "score_breakdown": score_breakdown,
             "warning_summary": summary,
             "summary": summary,
             "message": summary,
@@ -386,6 +623,7 @@ class SafeGuardAnalyzer:
                 "content_type": db_content_type,
                 "risk_level": risk_level,
                 "risk_score": risk_score,
+                "score_breakdown": score_breakdown,
                 "matched_keywords": matched,
                 "warning_count": len(warnings),
             },
