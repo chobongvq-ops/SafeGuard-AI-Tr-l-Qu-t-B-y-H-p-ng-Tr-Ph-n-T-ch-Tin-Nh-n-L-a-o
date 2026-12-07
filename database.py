@@ -1,124 +1,121 @@
+from __future__ import annotations
+
 from contextlib import closing
 from datetime import datetime
+import os
+from pathlib import Path
 import sqlite3
+from typing import Any, Dict, List, Optional
 
-# Tên cơ sở dữ liệu dùng chung cho toàn dự án SafeGuard AI
-DB_NAME = "safeguard_ai.db"
+DB_PATH = Path(
+    os.environ.get("SAFEGUARD_DB_PATH")
+    or (Path(__file__).resolve().parent / "safeguard_history.db")
+)
 
-VALID_CONTENT_TYPES = {"contract", "message", "financial"}
-VALID_RISK_LEVELS = {"SAFE", "WARNING", "DANGER"}
+RISK_TO_VI: Dict[str, str] = {
+    "SAFE": "Thấp",
+    "LOW": "Thấp",
+    "THẤP": "Thấp",
+    "THAP": "Thấp",
+    "WARNING": "Trung bình",
+    "MEDIUM": "Trung bình",
+    "TRUNG BÌNH": "Trung bình",
+    "TRUNG BINH": "Trung bình",
+    "DANGER": "Cao",
+    "HIGH": "Cao",
+    "CAO": "Cao",
+}
+
+RISK_TO_DB: Dict[str, str] = {
+    "THẤP": "SAFE",
+    "THAP": "SAFE",
+    "SAFE": "SAFE",
+    "LOW": "SAFE",
+    "TRUNG BÌNH": "WARNING",
+    "TRUNG BINH": "WARNING",
+    "WARNING": "WARNING",
+    "MEDIUM": "WARNING",
+    "CAO": "DANGER",
+    "DANGER": "DANGER",
+    "HIGH": "DANGER",
+}
+
+
+def to_vi_risk(risk_level: Optional[str]) -> str:
+    if not risk_level:
+        return "Trung bình"
+    cleaned = str(risk_level).strip()
+    return RISK_TO_VI.get(cleaned.upper(), cleaned)
+
+
+def to_db_risk(risk_level: Optional[str]) -> str:
+    if not risk_level:
+        return "WARNING"
+    return RISK_TO_DB.get(str(risk_level).strip().upper(), "WARNING")
 
 
 def get_connection() -> sqlite3.Connection:
-    """Khởi tạo kết nối SQLite và trả về Row để dễ chuyển thành dict."""
-    conn = sqlite3.connect(DB_NAME)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
     return conn
 
 
-# =====================================================================
-# PHẦN XỬ LÝ LỊCH SỬ KIỂM TRA (Dành riêng cho Bảo Gia - Thẻ N2SA-9)
-# =====================================================================
 def init_history_db() -> None:
-    """
-    Khởi tạo bảng check_history lưu trữ lịch sử kiểm tra.
-    Tách biệt hoàn toàn với bảng cấu hình từ khóa/mẫu bẫy (N2SA-11).
-    """
     with closing(get_connection()) as conn:
-        with conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS check_history (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    content_type TEXT NOT NULL,     -- Loại kiểm tra: 'contract', 'message', 'financial'
-                    input_text TEXT NOT NULL,       -- Nội dung/Đoạn văn bản đã gửi kiểm tra
-                    risk_level TEXT NOT NULL,       -- Mức rủi ro: 'SAFE', 'WARNING', 'DANGER'
-                    warning_summary TEXT DEFAULT '',-- Tóm tắt các cảnh báo phát hiện được
-                    created_at TEXT NOT NULL        -- Thời điểm tạo bản ghi (ISO format)
-                )
-                """
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS check_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                content_type TEXT NOT NULL,
+                input_text TEXT NOT NULL,
+                risk_level TEXT NOT NULL,
+                warning_summary TEXT NOT NULL,
+                created_at TEXT NOT NULL
             )
+            """
+        )
+        conn.commit()
 
 
 def save_check_history(
     content_type: str,
     input_text: str,
     risk_level: str,
-    warning_summary: str = "",
+    warning_summary: str,
+    created_at: Optional[str] = None,
 ) -> int:
-    """
-    Lưu kết quả của một lần kiểm tra rủi ro vào CSDL.
-    Trả về id của bản ghi vừa tạo.
-    """
-    normalized_type = content_type.strip().lower()
-    normalized_risk = risk_level.strip().upper()
-
-    if normalized_type not in VALID_CONTENT_TYPES:
-        raise ValueError(
-            f"content_type không hợp lệ: '{content_type}'. "
-            f"Chỉ chấp nhận {sorted(VALID_CONTENT_TYPES)}."
-        )
-
-    if normalized_risk not in VALID_RISK_LEVELS:
-        raise ValueError(
-            f"risk_level không hợp lệ: '{risk_level}'. "
-            f"Chỉ chấp nhận {sorted(VALID_RISK_LEVELS)}."
-        )
-
     init_history_db()
-    created_at = datetime.now().isoformat(timespec="seconds")
-
+    ts = created_at or datetime.now().isoformat(timespec="seconds")
+    db_risk = to_db_risk(risk_level)
+    norm_type = (content_type or "message").strip().lower()
     with closing(get_connection()) as conn:
-        with conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO check_history (
-                    content_type, input_text, risk_level, warning_summary, created_at
-                )
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    normalized_type,
-                    input_text,
-                    normalized_risk,
-                    warning_summary,
-                    created_at,
-                ),
-            )
-            return int(cursor.lastrowid)
+        cur = conn.execute(
+            """
+            INSERT INTO check_history (content_type, input_text, risk_level, warning_summary, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (norm_type, input_text, db_risk, warning_summary, ts),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
 
 
 def get_check_history(
-    limit: int = 50,
-    content_type: str | None = None,
-    risk_level: str | None = None,
-) -> list[dict]:
-    """
-    Lấy danh sách các lần kiểm tra đã lưu (mới nhất hiển thị trước).
-    Hỗ trợ lọc tùy chọn theo content_type hoặc risk_level.
-    """
+    limit: int = 20, content_type: Optional[str] = None
+) -> List[Dict[str, Any]]:
     init_history_db()
-
-    query = """
-        SELECT id, content_type, input_text, risk_level, warning_summary, created_at
-        FROM check_history
-    """
-    conditions: list[str] = []
-    params: list[object] = []
-
-    if content_type:
-        conditions.append("content_type = ?")
-        params.append(content_type.strip().lower())
-
-    if risk_level:
-        conditions.append("risk_level = ?")
-        params.append(risk_level.strip().upper())
-
-    if conditions:
-        query += " WHERE " + " AND ".join(conditions)
-
+    safe_limit = max(1, min(int(limit), 500))
+    query = (
+        "SELECT id, content_type, input_text, risk_level, warning_summary, created_at "
+        "FROM check_history"
+    )
+    params: List[Any] = []
+    if content_type and str(content_type).strip():
+        query += " WHERE LOWER(content_type) = LOWER(?)"
+        params.append(str(content_type).strip())
     query += " ORDER BY id DESC LIMIT ?"
-    params.append(max(1, limit))
+    params.append(safe_limit)
 
     with closing(get_connection()) as conn:
         rows = conn.execute(query, params).fetchall()
