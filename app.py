@@ -44,10 +44,10 @@ def _extract_payload(
     if is_json_req:
         raw_body = request.get_data(as_text=True)
         if not raw_body or not raw_body.strip():
-            return "", "Dữ liệu JSON gửi lên rỗng hoặc không hợp lệ.", None
+            return "", "Vui lòng nhập nội dung cần kiểm tra.", None
         json_body = request.get_json(silent=True)
         if not isinstance(json_body, dict):
-            return "", "Định dạng JSON không hợp lệ.", None
+            return "", "Định dạng dữ liệu gửi lên không hợp lệ.", None
         data.update(json_body)
 
     if request.form:
@@ -75,8 +75,8 @@ def _extract_payload(
             return cleaned, None, inferred
 
     for v in data.values():
-        if isinstance(v, str) and not v.strip():
-            return "", "Vui lòng nhập nội dung cần kiểm tra.", None
+        if isinstance(v, str) and v.strip():
+            return v.strip(), None, explicit_type
 
     return "", "Vui lòng nhập nội dung cần kiểm tra.", None
 
@@ -86,7 +86,21 @@ def analyze_content(
     mode: str = "message",
     response_type: Optional[str] = None,
 ) -> Dict[str, Any]:
-    cleaned_text = str(text).strip()
+    cleaned_text = str(text or "").strip()
+    if not cleaned_text:
+        return {
+            "success": False,
+            "status": "error",
+            "risk_level": "Thấp",
+            "risk_score": 0,
+            "warning_summary": "Vui lòng nhập nội dung cần kiểm tra.",
+            "summary": "Vui lòng nhập nội dung cần kiểm tra.",
+            "message": "Vui lòng nhập nội dung cần kiểm tra.",
+            "warnings": [],
+            "warning_count": 0,
+            "recommendations": [],
+        }
+
     result = analyzer.analyze(
         text=cleaned_text,
         content_type=mode,
@@ -119,7 +133,7 @@ def analyze_content(
     return result
 
 
-@app.route("/", methods=["GET"])
+@app.route("/", methods=["GET"], endpoint="index")
 def index():
     try:
         history_items = get_check_history(limit=20)
@@ -128,8 +142,8 @@ def index():
     return render_template("index.html", history=history_items)
 
 
-@app.route("/check-contract", methods=["GET", "POST"])
-@app.route("/api/check-contract", methods=["GET", "POST"])
+@app.route("/check-contract", methods=["GET", "POST"], endpoint="check_contract")
+@app.route("/api/check-contract", methods=["GET", "POST"], endpoint="api_check_contract")
 def check_contract_endpoint():
     if request.method == "GET":
         try:
@@ -158,8 +172,8 @@ def check_contract_endpoint():
     return jsonify(result), 200
 
 
-@app.route("/check-message", methods=["GET", "POST"])
-@app.route("/api/check-message", methods=["GET", "POST"])
+@app.route("/check-message", methods=["GET", "POST"], endpoint="check_message")
+@app.route("/api/check-message", methods=["GET", "POST"], endpoint="api_check_message")
 def check_message_endpoint():
     if request.method == "GET":
         try:
@@ -187,8 +201,8 @@ def check_message_endpoint():
     return jsonify(result), 200
 
 
-@app.route("/history", methods=["GET"])
-@app.route("/api/history", methods=["GET"])
+@app.route("/history", methods=["GET"], endpoint="history")
+@app.route("/api/history", methods=["GET"], endpoint="api_history")
 def history_endpoint():
     limit_raw = request.args.get("limit", "20")
     try:
@@ -202,6 +216,19 @@ def history_endpoint():
     except Exception:
         items = []
     return jsonify({"success": True, "items": items, "history": items}), 200
+
+
+@app.errorhandler(ValueError)
+def handle_value_error(exc):
+    return (
+        jsonify(
+            {
+                "success": False,
+                "message": "Dữ liệu đầu vào không hợp lệ hoặc bị trống.",
+            }
+        ),
+        400,
+    )
 
 
 @app.errorhandler(404)
