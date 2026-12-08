@@ -28,8 +28,8 @@ def normalize_content_type(content_type: Optional[str]) -> str:
         "tin_nhan": "message",
         "tin nhắn": "message",
         "message": "message",
-        "url": "message",
-        "link": "message",
+        "url": "link",
+        "link": "link",
     }
     return mapping.get(cleaned, cleaned)
 
@@ -100,7 +100,10 @@ def analyze_content(
     result["warning_count"] = len(warnings)
     result["recommendations"] = recommendations
 
-    db_type = normalize_content_type(result.get("content_type") or mode)
+    raw_type = result.get("type") or result.get("content_type") or mode
+    db_type = normalize_content_type(raw_type)
+    if db_type == "link":
+        db_type = "message"
     try:
         record_id = save_check_history(
             content_type=db_type,

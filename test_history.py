@@ -13,9 +13,9 @@ class TestHistoryDatabase(unittest.TestCase):
         self._tmp_dir = tempfile.TemporaryDirectory()
         self._old_db_path = database.DB_PATH
         self._old_env = os.environ.get("SAFEGUARD_DB_PATH")
-        test_db = Path(self._tmp_dir.name) / "test_safeguard.db"
-        os.environ["SAFEGUARD_DB_PATH"] = str(test_db)
-        database.DB_PATH = test_db
+        temp_db = Path(self._tmp_dir.name) / "test_history.db"
+        database.DB_PATH = temp_db
+        os.environ["SAFEGUARD_DB_PATH"] = str(temp_db)
         database.init_history_db()
 
     def tearDown(self) -> None:

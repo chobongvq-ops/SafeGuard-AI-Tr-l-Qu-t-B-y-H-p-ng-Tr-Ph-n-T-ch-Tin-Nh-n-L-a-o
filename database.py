@@ -41,6 +41,13 @@ RISK_TO_DB: Dict[str, str] = {
 }
 
 
+def _resolve_db_path() -> Path:
+    env_path = os.environ.get("SAFEGUARD_DB_PATH")
+    if env_path and env_path.strip():
+        return Path(env_path.strip())
+    return Path(DB_PATH)
+
+
 def to_vi_risk(risk_level: Optional[str]) -> str:
     if not risk_level:
         return "Trung bình"
@@ -55,8 +62,9 @@ def to_db_risk(risk_level: Optional[str]) -> str:
 
 
 def get_connection() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH))
+    target_path = _resolve_db_path()
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(target_path))
     conn.row_factory = sqlite3.Row
     return conn
 
