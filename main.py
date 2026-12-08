@@ -1,590 +1,682 @@
-"""
-SafeGuard AI - Core Risk Analysis Engine (main.py)
-Phụ trách: Kiên Phạm (KP)
-Jira:
-- N2SA-7: Mở rộng nhận diện rủi ro, tính điểm và sắp xếp cảnh báo theo mức độ.
-- N2SA-8: Sinh gợi ý xử lý chi tiết theo từng dấu hiệu và đồng bộ JSON với app.py.
-"""
+from __future__ import annotations
 
 from datetime import datetime
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 
 class SafeGuardAnalyzer:
-    """
-    Lớp xử lý logic cốt lõi cho hệ thống SafeGuard AI.
-    Hỗ trợ 3 loại đầu vào: 'contract' (hợp đồng), 'message' (tin nhắn), 'link' (đường dẫn).
-    """
+    """Lớp xử lý logic cốt lõi cho hệ thống SafeGuard AI."""
 
-    SUPPORTED_TYPES = {"contract", "message", "link"}
+    SUPPORTED_TYPES = ("contract", "message", "link")
     SEVERITY_ORDER = {"Cao": 3, "Trung bình": 2, "Thấp": 1}
+    RISK_SCORES = {"Thấp": 0, "Trung bình": 50, "Cao": 85}
+
+    OFFICIAL_DOMAINS = (
+        "vietcombank.com.vn",
+        "techcombank.com.vn",
+        "mbank.com.vn",
+        "bidv.com.vn",
+        "agribank.com.vn",
+        "acb.com.vn",
+        "vpbank.com.vn",
+        "tpbank.com.vn",
+        "gov.vn",
+        "dichvucong.gov.vn",
+    )
+
+    SHORTENER_DOMAINS = (
+        "bit.ly",
+        "tinyurl.com",
+        "t.co",
+        "goo.gl",
+        "ow.ly",
+        "is.gd",
+        "buff.ly",
+        "cutt.ly",
+        "rb.gy",
+        "shorturl.at",
+    )
+
+    HIGH_KEYWORDS = [
+        "chuyển tiền gấp",
+        "chuyển tiền liền",
+        "chuyển tiền ngay",
+        "chuyển khoản ngay",
+        "chuyển khoản gấp",
+        "chuyển gấp",
+        "chuyển liền",
+        "cọc 3 tháng",
+        "cọc 2 tháng",
+        "đặt cọc ngay",
+        "đặt cọc gấp",
+        "không hoàn lại cọc",
+        "không hoàn cọc",
+        "mất cọc",
+        "mã otp",
+        "otp",
+        "mật khẩu",
+        "khóa tài khoản",
+        "tài khoản bị khóa",
+        "trúng thưởng",
+        "lãi suất cao",
+        "lãi suất khủng",
+        "lừa đảo",
+        "giả mạo",
+        "phishing",
+        "scam",
+        "hack",
+        "mất tiền",
+        "nguy cơ cao",
+        "rủi ro cao",
+    ]
+
+    MEDIUM_KEYWORDS = [
+        "chuyển khoản",
+        "đặt cọc",
+        "cọc",
+        "khẩn cấp",
+        "xác minh",
+        "phí",
+        "bồi thường",
+        "điều khoản",
+        "cam kết",
+        "thanh toán",
+        "đơn phương",
+    ]
+
+    SCAM_PHRASES = (
+        "bấm vào link",
+        "nhấn vào link",
+        "truy cập đường dẫn",
+        "cung cấp mã otp",
+        "nhập mã otp",
+        "nhập mật khẩu",
+        "xác thực tài khoản ngay",
+        "tài khoản sẽ bị khóa",
+        "nhận thưởng ngay",
+        "trúng giải",
+        "vay không cần thế chấp",
+        "giải ngân nhanh",
+    )
+
+    SAFE_MESSAGE_CUES = (
+        "không gửi link",
+        "không gửi đường dẫn",
+        "không yêu cầu cung cấp",
+        "không yêu cầu nhập",
+        "không bao giờ hỏi",
+        "tại chi nhánh",
+        "trực tiếp trên ứng dụng",
+        "kênh chính thức",
+        "cảm ơn quý khách",
+        "chúc quý khách",
+    )
+
+    _SAFE_CONTEXT_PHRASES = (
+        "không gửi link",
+        "không gửi đường dẫn",
+        "không yêu cầu",
+        "không cung cấp",
+        "không chia sẻ",
+        "không bao giờ hỏi",
+        "cảnh báo lừa đảo",
+        "cảnh báo giả mạo",
+        "tại chi nhánh",
+        "trực tiếp trên ứng dụng",
+    )
 
     def __init__(self) -> None:
-        """
-        Khởi tạo bộ quy tắc phát hiện rủi ro (N2SA-7) và bảng gợi ý xử lý (N2SA-8).
-        """
         self.contract_rules: List[Dict[str, Any]] = [
             {
-                "code": "CONTRACT_DEPOSIT_BEFORE_VIEW",
-                "title": "Yêu cầu đặt cọc trước khi xem phòng",
-                "detail": "Nội dung hối thúc chuyển tiền cọc/giữ chỗ trước khi kiểm tra phòng thực tế.",
-                "severity": "Cao",
-                "weight": 45,
-                "patterns": [
-                    r"cọc\s*(trước|giữ\s*chỗ|giữ\s*phòng)",
-                    r"chuyển\s*(khoản|tiền)\s*trước\s*khi\s*xem",
-                    r"giữ\s*phòng.*(cọc|chuyển\s*khoản)",
-                ],
+                "keyword": "cọc 3 tháng",
+                "level": "Cao",
+                "warning": "Yêu cầu đặt cọc 3 tháng tiềm ẩn rủi ro tài chính lớn nếu xảy ra tranh chấp.",
+                "advice": "Thương lượng mức cọc hợp lý và quy định rõ điều kiện hoàn trả trong hợp đồng.",
             },
             {
-                "code": "CONTRACT_NO_REFUND_TRAP",
-                "title": "Điều khoản mất cọc bất thường",
-                "detail": "Hợp đồng quy định không hoàn cọc hoặc phạt cọc một chiều, thiếu minh bạch.",
-                "severity": "Cao",
-                "weight": 35,
-                "patterns": [
-                    r"không\s*hoàn\s*(lại\s*)?(tiền\s*)?cọc",
-                    r"mất\s*(toàn\s*bộ\s*)?cọc\s*trong\s*mọi\s*trường\s*hợp",
-                    r"bỏ\s*cọc.*chịu\s*phạt\s*gấp",
-                ],
+                "keyword": "cọc 2 tháng",
+                "level": "Cao",
+                "warning": "Khoản đặt cọc 2 tháng cần được ràng buộc rõ điều kiện hoàn cọc và chấm dứt hợp đồng.",
+                "advice": "Kiểm tra kỹ điều khoản phạt cọc và quyền sở hữu/cho thuê hợp pháp của bên giao dịch.",
             },
             {
-                "code": "CONTRACT_INFORMAL_NO_PAPER",
-                "title": "Né tránh ký hợp đồng giấy hoặc xác minh danh tính",
-                "detail": "Dấu hiệu giao dịch miệng, không cho xem CCCD/giấy tờ chủ nhà hoặc nhận tiền qua tài khoản người lạ.",
-                "severity": "Cao",
-                "weight": 40,
-                "patterns": [
-                    r"không\s*cần\s*(ký\s*)?hợp\s*đồng",
-                    r"thỏa\s*thuận\s*miệng",
-                    r"chuyển\s*(khoản|tiền)\s*(vào|qua)\s*(stk|tài\s*khoản)\s*(người\s*nhà|bạn|khác\s*tên)",
-                ],
+                "keyword": "không hoàn",
+                "level": "Cao",
+                "warning": "Điều khoản không hoàn lại cọc gây bất lợi nghiêm trọng nếu giao dịch không thành.",
+                "advice": "Yêu cầu làm rõ các trường hợp bất khả kháng hoặc lỗi từ bên kia thì phải hoàn cọc.",
             },
             {
-                "code": "CONTRACT_UNFAIR_TERMINATION",
-                "title": "Điều khoản chấm dứt hợp đồng bất lợi cho người thuê",
-                "detail": "Chủ nhà có quyền lấy lại phòng hoặc tăng giá đột ngột mà không cần báo trước.",
-                "severity": "Trung bình",
-                "weight": 25,
-                "patterns": [
-                    r"(đơn\s*phương\s*chấm\s*dứt|lấy\s*lại\s*phòng|đuổi).*không\s*(cần\s*)?báo\s*trước",
-                    r"tăng\s*giá\s*(phòng|thuê)\s*bất\s*cứ\s*lúc\s*nào",
-                ],
+                "keyword": "bồi thường",
+                "level": "Trung bình",
+                "warning": "Có điều khoản bồi thường thiệt hại cần rà soát kỹ mức đền bù và căn cứ áp dụng.",
+                "advice": "Đối chiếu mức bồi thường có cân xứng với giá trị hợp đồng hay không trước khi ký.",
             },
             {
-                "code": "CONTRACT_URGENCY_PRESSURE",
-                "title": "Tạo áp lực chốt gấp bằng giá rẻ bất thường",
-                "detail": "Chiêu trò thường gặp nhằm khiến sinh viên/người thuê chuyển cọc vội vàng khi chưa xác minh.",
-                "severity": "Trung bình",
-                "weight": 20,
-                "patterns": [
-                    r"nhiều\s*người\s*(đang\s*)?(hỏi|xem).*chốt\s*gấp",
-                    r"ưu\s*tiên\s*ai\s*(cọc|chuyển\s*khoản)\s*trước",
-                    r"chốt\s*ngay\s*trong\s*(hôm\s*nay|\d+\s*giờ)",
-                ],
-            },
-            {
-                "code": "CONTRACT_VAGUE_FEE",
-                "title": "Chi phí điện nước / phụ phí không rõ ràng",
-                "detail": "Thiếu đơn giá cố định hoặc để mở khả năng thu thêm phí dịch vụ tùy ý.",
-                "severity": "Thấp",
-                "weight": 15,
-                "patterns": [
-                    r"phí\s*(phát\s*sinh|dịch\s*vụ)\s*theo\s*(chủ\s*nhà|thực\s*tế\s*không\s*cố\s*định)",
-                    r"giá\s*(điện|nước).*thỏa\s*thuận\s*sau",
-                    r"phụ\s*thu\s*khác\s*do\s*bên\s*a\s*quyết\s*định",
-                ],
+                "keyword": "điều khoản",
+                "level": "Trung bình",
+                "warning": "Hợp đồng có các điều khoản ràng buộc cần đọc kỹ toàn văn trước khi xác nhận.",
+                "advice": "Rà soát kỹ thời hạn, chi phí phát sinh, trách nhiệm các bên và điều kiện chấm dứt.",
             },
         ]
 
-        self.message_rules: List[Dict[str, Any]] = [
-            {
-                "code": "MSG_ASK_OTP_OR_PASSWORD",
-                "title": "Yêu cầu cung cấp mã OTP, mật khẩu hoặc mã thẻ",
-                "detail": "Ngân hàng và tổ chức uy tín không bao giờ yêu cầu người dùng đọc hoặc gửi mã OTP/mật khẩu/CVV.",
-                "severity": "Cao",
-                "weight": 50,
-                "patterns": [
-                    r"(gửi|cung\s*cấp|nhập|đọc)\s*(mã\s*)?(otp|pin|cvv)",
-                    r"mật\s*khẩu\s*(ngân\s*hàng|tài\s*khoản|app)",
-                ],
-            },
-            {
-                "code": "MSG_IMPERSONATE_AUTHORITY",
-                "title": "Dấu hiệu giả danh cơ quan công an, VNeID hoặc đơn vị nhà nước",
-                "detail": "Kẻ gian thường mạo danh công an, tòa án, thuế, điện lực yêu cầu cập nhật VNeID hoặc chuyển tiền xác minh.",
-                "severity": "Cao",
-                "weight": 45,
-                "patterns": [
-                    r"(công\s*an|viện\s*kiểm\s*sát|tòa\s*án).*(lệnh\s*bắt|điều\s*tra|rửa\s*tiền|chuyển\s*tiền)",
-                    r"(cập\s*nhật|đồng\s*bộ|kích\s*hoạt)\s*vneid.*(link|app|đường\s*dẫn)",
-                    r"(cắt\s*điện|nợ\s*thuế|phạt\s*nguội).*(chuyển\s*khoản|xác\s*minh\s*ngay)",
-                ],
-            },
-            {
-                "code": "MSG_ASK_INSTALL_APK",
-                "title": "Yêu cầu tải file cài đặt (.apk) ngoài kho ứng dụng",
-                "detail": "Cài ứng dụng từ file .apk hoặc đường link lạ có nguy cơ bị chiếm quyền điều khiển điện thoại và rút sạch tiền.",
-                "severity": "Cao",
-                "weight": 45,
-                "patterns": [
-                    r"(tải|cài\s*đặt).*\.(apk|exe)",
-                    r"cài\s*(app|ứng\s*dụng).*(link|trình\s*duyệt|ngoài\s*ch\s*play)",
-                ],
-            },
-            {
-                "code": "MSG_URGENT_ACCOUNT_LOCK",
-                "title": "Đe dọa khóa tài khoản hoặc tạo áp lực thời gian",
-                "detail": "Tin nhắn cố tình gây hoảng loạn để nạn nhân thao tác vội vàng mà không kịp kiểm chứng.",
-                "severity": "Cao",
-                "weight": 40,
-                "patterns": [
-                    r"(tài\s*khoản|thẻ|ví).*(bị\s*khóa|tạm\s*ngưng|đóng\s*băng)",
-                    r"(xác\s*minh|cập\s*nhật)\s*ngay\s*trong\s*\d+\s*(giờ|phút)",
-                    r"hủy\s*giao\s*dịch\s*tại\s*(link|đây)",
-                ],
-            },
-            {
-                "code": "MSG_EASY_MONEY_SCAM",
-                "title": "Dấu hiệu lừa đảo việc nhẹ lương cao / trúng thưởng",
-                "detail": "Hứa hẹn hoa hồng cao bất thường, làm nhiệm vụ nạp tiền hoặc yêu cầu đóng phí nhận thưởng.",
-                "severity": "Trung bình",
-                "weight": 35,
-                "patterns": [
-                    r"việc\s*nhẹ\s*lương\s*cao",
-                    r"(làm\s*nhiệm\s*vụ|cộng\s*tác\s*viên).*(hoa\s*hồng|nạp\s*tiền)",
-                    r"chúc\s*mừng.*trúng\s*thưởng",
-                    r"lãi\s*suất\s*cao.*cam\s*kết\s*không\s*rủi\s*ro",
-                ],
-            },
-            {
-                "code": "MSG_BORROW_MONEY_URGENT",
-                "title": "Dấu hiệu giả mạo người quen nhắn mượn tiền gấp",
-                "detail": "Yêu cầu chuyển khoản gấp hoặc nhờ chuyển hộ tiền vào số tài khoản mang tên người lạ.",
-                "severity": "Trung bình",
-                "weight": 30,
-                "patterns": [
-                    r"(mượn|vay|chuyển\s*giúp|chuyển\s*hộ).*(gấp|tí\s*trả|lát\s*trả)",
-                    r"chuyển\s*vào\s*(stk|tài\s*khoản)\s*(này|bạn\s*mình).*gấp",
-                ],
-            },
+    @staticmethod
+    def _is_url(text: str) -> bool:
+        cleaned = (text or "").strip()
+        if not cleaned or " " in cleaned:
+            return False
+        if cleaned.replace(".", "", 1).replace(",", "", 1).isdigit():
+            return False
+        if re.match(r"^(?:https?://|www\.)[^\s]+$", cleaned, re.IGNORECASE):
+            return True
+        parsed = urlparse(cleaned if "://" in cleaned else f"http://{cleaned}")
+        return bool(parsed.netloc and "." in parsed.netloc)
+
+    @staticmethod
+    def _is_ip_host(host: str) -> bool:
+        host_only = host.split(":", 1)[0].strip("[]")
+        return bool(re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", host_only))
+
+    @staticmethod
+    def _has_keyword(lowered: str, kw: str) -> bool:
+        if kw == "otp":
+            return bool(re.search(r"(?<![a-z0-9_])otp(?![a-z0-9_])", lowered))
+        return kw in lowered
+
+    def _is_negated_or_warning_context(self, lowered: str, kw: str) -> bool:
+        idx = lowered.find(kw)
+        if idx == -1:
+            return False
+        window_start = max(0, idx - 45)
+        window_end = min(len(lowered), idx + len(kw) + 45)
+        snippet = lowered[window_start:window_end]
+        return any(phrase in snippet for phrase in self._SAFE_CONTEXT_PHRASES)
+
+    @staticmethod
+    def _extract_urls(text: str) -> List[str]:
+        return re.findall(r"(?:https?://|www\.)[^\s]+", text or "", flags=re.IGNORECASE)
+
+    def _detect_type(
+        self, text: str, mode: str, explicit_type: Optional[str] = None
+    ) -> str:
+        if explicit_type and str(explicit_type).strip():
+            norm_exp = str(explicit_type).strip().lower()
+            if norm_exp in ("contract", "hop_dong", "hợp đồng"):
+                return "contract"
+            if norm_exp in ("link", "url"):
+                return "link"
+            if norm_exp in ("message", "tin_nhan", "tin nhắn"):
+                return "message"
+        norm_mode = (mode or "message").strip().lower()
+        if norm_mode in ("contract", "hop_dong", "hợp đồng"):
+            return "contract"
+        if norm_mode in ("link", "url") or self._is_url(text):
+            return "link"
+        return "message"
+
+    def _analyze_link(
+        self, url_text: str
+    ) -> Tuple[str, List[Dict[str, str]], List[str]]:
+        lowered = url_text.lower()
+        parsed = urlparse(url_text if "://" in url_text else f"http://{url_text}")
+        host = (parsed.netloc or "").lower().split(":", 1)[0]
+        path_and_query = f"{parsed.path or ''}?{parsed.query or ''}".lower()
+
+        warnings: List[Dict[str, str]] = []
+        recommendations: List[str] = [
+            "Luôn kiểm tra kỹ tên miền và chứng chỉ bảo mật trước khi cung cấp thông tin cá nhân.",
+            "Không nhập mật khẩu, mã OTP hoặc thông tin ngân hàng qua đường dẫn không rõ nguồn gốc.",
         ]
 
-        # Danh sách phục vụ kiểm tra đường dẫn (link)
-        self.shortener_domains = {
-            "bit.ly", "tinyurl.com", "t.co", "bom.so", "rb.gy", "is.gd", "shorturl.at", "s.net.vn"
-        }
-        self.suspicious_tlds = (
-            ".xyz", ".top", ".click", ".tk", ".ml", ".vip", ".cc", ".buzz", ".site", ".online"
-        )
-        self.brand_keywords = {
-            "vietcombank", "vcb", "techcombank", "mbbank", "bidv", "agribank",
-            "vpbank", "tpbank", "vietinbank", "sacombank", "momo", "zalopay",
-            "vneid", "dichvucong", "congan", "evn",
-        }
-        self.official_domains = {
-            "vietcombank.com.vn", "techcombank.com", "techcombank.com.vn",
-            "mbbank.com.vn", "bidv.com.vn", "agribank.com.vn", "vpbank.com.vn",
-            "tpb.vn", "vietinbank.vn", "sacombank.com.vn", "momo.vn",
-            "zalopay.vn", "vneid.gov.vn", "dichvucong.gov.vn", "bocongan.gov.vn",
-            "evn.com.vn",
-        }
-
-        # Gợi ý xử lý chi tiết theo từng mã cảnh báo (N2SA-8)
-        self.warning_advice_map: Dict[str, str] = {
-            "CONTRACT_DEPOSIT_BEFORE_VIEW": "Tuyệt đối không chuyển tiền cọc giữ chỗ khi chưa trực tiếp xem phòng và xác minh người cho thuê.",
-            "CONTRACT_NO_REFUND_TRAP": "Yêu cầu sửa lại điều khoản hoàn cọc rõ ràng (trường hợp được nhận lại cọc và thời hạn báo trước) trước khi ký.",
-            "CONTRACT_INFORMAL_NO_PAPER": "Chỉ ký hợp đồng giấy có đủ chữ ký hai bên, đối chiếu CCCD của chủ trọ và chỉ chuyển tiền vào tài khoản chính chủ.",
-            "CONTRACT_UNFAIR_TERMINATION": "Đề nghị bổ sung điều khoản cả hai bên phải báo trước tối thiểu 30 ngày nếu chấm dứt hợp đồng hoặc điều chỉnh giá.",
-            "CONTRACT_URGENCY_PRESSURE": "Không để bị thúc ép chuyển tiền vội; hãy kiểm tra giá mặt bằng khu vực và hỏi cư dân xung quanh.",
-            "CONTRACT_VAGUE_FEE": "Yêu cầu ghi cụ thể đơn giá điện, nước, internet, gửi xe và các phụ phí cố định trực tiếp vào hợp đồng.",
-            "MSG_ASK_OTP_OR_PASSWORD": "Không gửi mã OTP/mật khẩu cho bất kỳ ai. Nếu đã lỡ cung cấp, hãy khóa thẻ và đổi mật khẩu ngân hàng ngay lập tức.",
-            "MSG_IMPERSONATE_AUTHORITY": "Cơ quan công an/nhà nước không làm việc qua tin nhắn hay yêu cầu chuyển tiền xác minh; hãy liên hệ trực tiếp công an địa phương nếu cần kiểm chứng.",
-            "MSG_ASK_INSTALL_APK": "Tuyệt đối không tải hay cài file .apk từ link lạ. Nếu lỡ cài, hãy ngắt Wi-Fi/4G, gỡ ứng dụng và mang máy đi kiểm tra bảo mật.",
-            "MSG_URGENT_ACCOUNT_LOCK": "Không bấm vào liên kết trong tin nhắn; hãy mở ứng dụng ngân hàng chính thức hoặc gọi số tổng đài in trên mặt sau thẻ để kiểm tra.",
-            "MSG_EASY_MONEY_SCAM": "Không nạp tiền làm nhiệm vụ, không đóng phí nhận thưởng và chặn ngay tài khoản gửi tin nhắn.",
-            "MSG_BORROW_MONEY_URGENT": "Gọi video trực tiếp qua số điện thoại thông thường để xác nhận giọng nói và khuôn mặt trước khi chuyển tiền cho người quen.",
-            "LINK_BRAND_IMPERSONATION": "Đường dẫn có dấu hiệu giả mạo thương hiệu lớn; tự gõ địa chỉ website chính thức trên trình duyệt thay vì bấm vào link này.",
-            "LINK_APK_DOWNLOAD": "Không tải tệp cài đặt từ đường dẫn nghi ngờ để tránh mã độc đánh cắp tài khoản.",
-            "LINK_NO_HTTPS": "Tránh nhập mật khẩu, số thẻ hay thông tin cá nhân trên trang web không có mã hóa HTTPS.",
-            "LINK_SHORTENED": "Không bấm trực tiếp vào link rút gọn không rõ nguồn gốc; hãy kiểm tra đích đến trước khi truy cập.",
-            "LINK_SUSPICIOUS_TLD": "Cảnh giác cao với tên miền dùng hậu tố lạ và không đăng nhập tài khoản tại trang này.",
-            "LINK_RAW_IP": "Thoát ngay trang web dùng địa chỉ IP thô vì các dịch vụ chính thống luôn dùng tên miền rõ ràng.",
-            "LINK_OBFUSCATED_URL": "Đường dẫn có cấu trúc bất thường nhằm đánh lừa người xem; tuyệt đối không truy cập.",
-        }
-
-    # =========================================================================
-    # NHÓM 1: PHÂN TÍCH NỘI DUNG ĐẦU VÀO (PHỤC VỤ N2SA-7)
-    # =========================================================================
-
-    def _scan_with_rules(self, text: str, rules: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """
-        Quét văn bản theo bộ quy tắc regex, trả về danh sách cảnh báo kèm cụm từ khớp.
-        """
-        warnings: List[Dict[str, Any]] = []
-        normalized_text = text.lower()
-
-        for rule in rules:
-            matched_phrase = ""
-            for pattern in rule["patterns"]:
-                match = re.search(pattern, normalized_text)
-                if match:
-                    matched_phrase = match.group(0)
-                    break
-
-            if matched_phrase:
-                warnings.append(
-                    {
-                        "code": rule["code"],
-                        "title": rule["title"],
-                        "detail": rule["detail"],
-                        "severity": rule["severity"],
-                        "weight": rule["weight"],
-                        "matched_text": matched_phrase,
-                    }
-                )
-        return warnings
-
-    def _deduplicate_and_sort_warnings(self, warnings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """
-        Loại bỏ cảnh báo trùng mã (giữ bản đầu tiên) và sắp xếp theo mức độ giảm dần: Cao -> Trung bình -> Thấp.
-        """
-        unique_map: Dict[str, Dict[str, Any]] = {}
-        for item in warnings:
-            code = item["code"]
-            if code not in unique_map:
-                unique_map[code] = item
-
-        return sorted(
-            unique_map.values(),
-            key=lambda w: (self.SEVERITY_ORDER.get(w["severity"], 0), w.get("weight", 0)),
-            reverse=True,
-        )
-
-    def _is_official_domain(self, domain: str) -> bool:
-        """
-        Kiểm tra tên miền có thuộc danh sách tên miền chính thức hay không (bao gồm subdomain hợp lệ).
-        """
-        return any(
-            domain == official or domain.endswith(f".{official}")
-            for official in self.official_domains
-        )
-
-    def analyze_contract(self, content: str) -> List[Dict[str, Any]]:
-        """
-        Phân tích nội dung hợp đồng thuê trọ tìm điều khoản rủi ro và dấu hiệu lừa đảo.
-        """
-        warnings = self._scan_with_rules(content, self.contract_rules)
-        return self._deduplicate_and_sort_warnings(warnings)
-
-    def analyze_message(self, content: str) -> List[Dict[str, Any]]:
-        """
-        Phân tích tin nhắn nghi ngờ giả mạo, lừa đảo tài chính và tự động quét các URL nhúng bên trong.
-        """
-        warnings = self._scan_with_rules(content, self.message_rules)
-
-        # Tự động trích xuất và kiểm tra đường dẫn đính kèm trong tin nhắn
-        urls = re.findall(r"https?://[^\s<>\"']+", content)
-        for url in urls:
-            warnings.extend(self.analyze_link(url))
-
-        return self._deduplicate_and_sort_warnings(warnings)
-
-    def analyze_link(self, url: str) -> List[Dict[str, Any]]:
-        """
-        Phân tích đường dẫn (URL) phát hiện link giả mạo thương hiệu, thiếu HTTPS, link rút gọn, IP thô hoặc file .apk.
-        """
-        warnings: List[Dict[str, Any]] = []
-        cleaned_url = url.strip()
-
-        parsed = urlparse(cleaned_url if "://" in cleaned_url else f"http://{cleaned_url}")
-        netloc = parsed.netloc.lower()
-        domain = netloc.split("@")[-1].split(":")[0]
-        path = parsed.path.lower()
-
-        if parsed.scheme == "http":
-            warnings.append(
-                {
-                    "code": "LINK_NO_HTTPS",
-                    "title": "Đường dẫn không sử dụng mã hóa HTTPS",
-                    "detail": "Liên kết dùng giao thức HTTP không an toàn, dữ liệu nhập vào dễ bị đánh cắp.",
-                    "severity": "Trung bình",
-                    "weight": 25,
-                    "matched_text": "http://",
-                }
-            )
-
-        if "@" in netloc or domain.count("-") >= 3 or domain.count(".") >= 4:
-            warnings.append(
-                {
-                    "code": "LINK_OBFUSCATED_URL",
-                    "title": "Cấu trúc đường dẫn bất thường / che giấu tên miền",
-                    "detail": f"URL '{cleaned_url}' chứa ký tự '@' hoặc nhiều phân đoạn bất thường hay dùng để lừa người đọc.",
-                    "severity": "Trung bình",
-                    "weight": 30,
-                    "matched_text": domain or netloc,
-                }
-            )
-
-        if any(domain == short_d or domain.endswith(f".{short_d}") for short_d in self.shortener_domains):
-            warnings.append(
-                {
-                    "code": "LINK_SHORTENED",
-                    "title": "Sử dụng link rút gọn che giấu đích đến",
-                    "detail": "Link rút gọn có thể chuyển hướng sang trang giả mạo mà người dùng không nhìn thấy tên miền thật.",
-                    "severity": "Trung bình",
-                    "weight": 25,
-                    "matched_text": domain,
-                }
-            )
-
-        if domain.endswith(self.suspicious_tlds):
-            warnings.append(
-                {
-                    "code": "LINK_SUSPICIOUS_TLD",
-                    "title": "Đuôi tên miền có độ tin cậy thấp",
-                    "detail": f"Tên miền '{domain}' dùng hậu tố thường xuyên bị lợi dụng trong các chiến dịch lừa đảo.",
-                    "severity": "Cao",
-                    "weight": 40,
-                    "matched_text": domain,
-                }
-            )
-
-        if re.match(r"^\d{1,3}(\.\d{1,3}){3}$", domain):
+        if self._is_ip_host(host):
             warnings.append(
                 {
                     "code": "LINK_RAW_IP",
-                    "title": "Đường dẫn trỏ trực tiếp tới địa chỉ IP",
-                    "detail": "Website chính thống hầu như không bao giờ yêu cầu người dùng truy cập qua địa chỉ IP thô.",
-                    "severity": "Cao",
-                    "weight": 45,
-                    "matched_text": domain,
+                    "level": "Cao",
+                    "message": f"Liên kết sử dụng địa chỉ IP trực tiếp ({host}) thay vì tên miền rõ ràng.",
                 }
             )
-
-        domain_tokens = set(re.split(r"[.\-_]+", domain))
-        matched_brands = domain_tokens.intersection(self.brand_keywords)
-        if matched_brands and not self._is_official_domain(domain):
-            brand_name = sorted(matched_brands)[0]
-            warnings.append(
-                {
-                    "code": "LINK_BRAND_IMPERSONATION",
-                    "title": "Nghi vấn giả mạo tên miền ngân hàng / cơ quan uy tín",
-                    "detail": f"Tên miền '{domain}' chứa từ khóa '{brand_name}' nhưng không thuộc hệ thống tên miền chính thức.",
-                    "severity": "Cao",
-                    "weight": 45,
-                    "matched_text": domain,
-                }
+            recommendations.insert(
+                0,
+                "Không truy cập hoặc tải tệp từ liên kết dùng địa chỉ IP trực tiếp không rõ nguồn gốc.",
             )
 
-        if path.endswith((".apk", ".exe")):
+        if any(
+            tok in path_and_query or lowered.endswith(tok)
+            for tok in (".apk", ".exe", ".msi")
+        ):
             warnings.append(
                 {
                     "code": "LINK_APK_DOWNLOAD",
-                    "title": "Đường dẫn tải trực tiếp tệp cài đặt (.apk / .exe)",
-                    "detail": "Nguy cơ rất cao chứa mã độc đánh cắp mã OTP và chiếm quyền điều khiển thiết bị.",
-                    "severity": "Cao",
-                    "weight": 45,
-                    "matched_text": path,
+                    "level": "Cao",
+                    "message": "Liên kết dẫn tới tệp cài đặt/ứng dụng (.apk) tiềm ẩn nguy cơ mã độc.",
+                }
+            )
+            recommendations.insert(
+                0,
+                "Không tải hoặc cài đặt tệp .apk từ liên kết lạ ngoài kho ứng dụng chính thức.",
+            )
+
+        if host in self.SHORTENER_DOMAINS or any(
+            host.endswith(f".{d}") for d in self.SHORTENER_DOMAINS
+        ):
+            warnings.append(
+                {
+                    "code": "LINK_SHORTENED",
+                    "level": "Trung bình",
+                    "message": f"Liên kết rút gọn ({host}) che giấu địa chỉ đích thực sự.",
+                }
+            )
+            recommendations.insert(
+                0,
+                "Thận trọng khi mở liên kết rút gọn; kiểm tra nguồn gửi trước khi truy cập.",
+            )
+
+        if not warnings:
+            if any(host == d or host.endswith(f".{d}") for d in self.OFFICIAL_DOMAINS):
+                return "Thấp", [], recommendations
+            if any(
+                k in lowered
+                for k in ("login", "verify", "otp", "free", "gift", "claim")
+            ):
+                warnings.append(
+                    {
+                        "code": "LINK_SUSPICIOUS_PATH",
+                        "level": "Cao",
+                        "message": "Đường dẫn chứa từ khóa nhạy cảm hoặc có dấu hiệu giả mạo.",
+                    }
+                )
+                return "Cao", warnings, recommendations
+            return "Thấp", [], recommendations
+
+        level = "Cao" if any(w.get("level") == "Cao" for w in warnings) else "Trung bình"
+        return level, warnings, recommendations
+
+    def _analyze_text(
+        self, text: str, resp_type: str
+    ) -> Tuple[str, List[Dict[str, str]], List[str], List[str]]:
+        lowered = text.lower()
+        warnings: List[Dict[str, str]] = []
+        recommendations: List[str] = []
+        matched: List[str] = []
+
+        if resp_type == "contract":
+            for rule in self.contract_rules:
+                if self._has_keyword(lowered, rule["keyword"]):
+                    matched.append(rule["keyword"])
+                    warnings.append(
+                        {
+                            "code": "CONTRACT_RULE",
+                            "level": rule["level"],
+                            "message": rule["warning"],
+                        }
+                    )
+                    if rule["advice"] not in recommendations:
+                        recommendations.append(rule["advice"])
+
+        high_hits = [
+            kw
+            for kw in self.HIGH_KEYWORDS
+            if self._has_keyword(lowered, kw)
+            and not self._is_negated_or_warning_context(lowered, kw)
+        ]
+        med_hits = [
+            kw
+            for kw in self.MEDIUM_KEYWORDS
+            if self._has_keyword(lowered, kw)
+            and not self._is_negated_or_warning_context(lowered, kw)
+        ]
+
+        scam_phrase_hits = [
+            phrase for phrase in self.SCAM_PHRASES if phrase in lowered
+        ]
+        for phrase in scam_phrase_hits:
+            if phrase not in matched:
+                matched.append(phrase)
+            warnings.append(
+                {
+                    "code": "SCAM_PATTERN",
+                    "level": "Cao",
+                    "message": f"Phát hiện mẫu câu lừa đảo/thao túng: '{phrase}'.",
                 }
             )
 
-        return self._deduplicate_and_sort_warnings(warnings)
+        for found_url in self._extract_urls(text):
+            link_level, link_warns, _ = self._analyze_link(found_url)
+            if link_level != "Thấp":
+                for lw in link_warns:
+                    if lw["code"] not in matched:
+                        matched.append(lw["code"])
+                    warnings.append(lw)
 
-    # =========================================================================
-    # NHÓM 2: TÍNH ĐIỂM & PHÂN LOẠI MỨC ĐỘ RỦI RO (PHỤC VỤ N2SA-7)
-    # =========================================================================
+        urgent_tokens = ("gấp", "ngay", "liền", "khẩn cấp", "lập tức")
+        money_tokens = (
+            "tiền",
+            "khoản",
+            "cọc",
+            "phí",
+            "tài khoản",
+            "vnd",
+            "đồng",
+            "triệu",
+        )
+        if (
+            not high_hits
+            and not scam_phrase_hits
+            and any(u in lowered for u in urgent_tokens)
+            and any(m in lowered for m in money_tokens)
+            and not any(p in lowered for p in ("không gửi link", "không yêu cầu"))
+        ):
+            high_hits.append("yêu cầu gấp liên quan tiền/tài khoản")
 
-    def calculate_risk(self, warnings: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """
-        Tính điểm rủi ro (0 - 100) và phân loại:
-        - 0 đến 29: Thấp
-        - 30 đến 64: Trung bình
-        - 65 đến 100: Cao
-        """
-        total_score = sum(item.get("weight", 0) for item in warnings)
-        risk_score = min(total_score, 100)
+        for kw in high_hits:
+            if kw not in matched:
+                matched.append(kw)
+            warnings.append(
+                {
+                    "code": "HIGH_RISK_KEYWORD",
+                    "level": "Cao",
+                    "message": f"Phát hiện dấu hiệu rủi ro cao: '{kw}'.",
+                }
+            )
 
-        if risk_score >= 65:
+        for kw in med_hits:
+            if kw not in matched:
+                matched.append(kw)
+            warnings.append(
+                {
+                    "code": "MEDIUM_RISK_KEYWORD",
+                    "level": "Trung bình",
+                    "message": f"Nội dung chứa yếu tố cần lưu ý: '{kw}'.",
+                }
+            )
+
+        if any(w.get("level") == "Cao" for w in warnings):
             risk_level = "Cao"
-        elif risk_score >= 30:
+            for rec in (
+                "Không chuyển tiền, đặt cọc hoặc cung cấp mã OTP/mật khẩu khi chưa xác thực.",
+                "Kiểm tra kỹ danh tính người gửi hoặc tính pháp lý qua kênh chính thức.",
+                "Lưu lại bằng chứng và trao đổi thêm trước khi ký kết hoặc giao dịch.",
+            ):
+                if rec not in recommendations:
+                    recommendations.append(rec)
+        elif warnings or len(text) > 180:
             risk_level = "Trung bình"
+            if not warnings:
+                warnings.append(
+                    {
+                        "code": "LONG_CONTENT_REVIEW",
+                        "level": "Trung bình",
+                        "message": "Nội dung dài hoặc có nhiều điều khoản, cần đọc kỹ trước khi xác nhận.",
+                    }
+                )
+            for rec in (
+                "Đọc kỹ các điều khoản, chi phí phát sinh và thời hạn cam kết trước khi đồng ý.",
+                "Xác minh lại thông tin qua nguồn đáng tin cậy.",
+            ):
+                if rec not in recommendations:
+                    recommendations.append(rec)
         else:
             risk_level = "Thấp"
+            warnings = []
+            recommendations = [
+                "Nội dung an toàn; vẫn nên giữ thói quen bảo mật thông tin cá nhân và mã OTP.",
+                "Kiểm tra kỹ thông tin giao dịch và nguồn gửi trước khi xác nhận.",
+            ]
 
-        return {
-            "risk_score": risk_score,
-            "risk_level": risk_level,
-        }
+        return risk_level, warnings, recommendations, matched
 
-    # =========================================================================
-    # NHÓM 3: SINH GỢI Ý CÁCH XỬ LÝ (PHỤC VỤ N2SA-8)
-    # =========================================================================
+    def _calculate_risk_assessment(
+        self,
+        cleaned_text: str,
+        resp_type: str,
+        detected_level: str,
+        warnings: List[Dict[str, str]],
+        matched: List[str],
+    ) -> Tuple[int, str, List[Dict[str, Any]]]:
+        """Tính điểm rủi ro động (0..100), đồng bộ mức độ và bảng phân rã."""
+        lowered = cleaned_text.lower()
+        breakdown: List[Dict[str, Any]] = []
+        signal_points = 0
 
-    def generate_recommendations(
-        self, risk_level: str, input_type: str, warnings: List[Dict[str, Any]]
-    ) -> List[str]:
-        """
-        Sinh danh sách gợi ý hành động cụ thể, không trùng lặp, ưu tiên theo đúng các cảnh báo phát hiện được.
-        """
-        recommendations: List[str] = []
+        if not cleaned_text:
+            return 0, "Thấp", breakdown
 
-        # 1. Hành động tổng quan theo mức độ rủi ro
-        if risk_level == "Cao":
-            recommendations.append("Dừng ngay mọi giao dịch chuyển tiền, ký kết hoặc cung cấp thông tin cá nhân.")
+        if resp_type == "link":
+            for w in warnings:
+                code = w.get("code", "LINK_WARNING")
+                lvl = w.get("level", "Trung bình")
+                pts = 25 if lvl == "Cao" else 12
+                signal_points += pts
+                breakdown.append(
+                    {"factor": code, "points": pts, "message": w.get("message", "")}
+                )
+            if not breakdown and detected_level == "Cao":
+                signal_points = 10
+                breakdown.append(
+                    {
+                        "factor": "LINK_HIGH_RISK",
+                        "points": 10,
+                        "message": "Liên kết có dấu hiệu rủi ro cao.",
+                    }
+                )
+        else:
+            contract_high = sum(
+                1
+                for w in warnings
+                if w.get("code") == "CONTRACT_RULE" and w.get("level") == "Cao"
+            )
+            contract_med = sum(
+                1
+                for w in warnings
+                if w.get("code") == "CONTRACT_RULE" and w.get("level") != "Cao"
+            )
+            high_kw_count = sum(
+                1
+                for kw in self.HIGH_KEYWORDS
+                if self._has_keyword(lowered, kw)
+                and not self._is_negated_or_warning_context(lowered, kw)
+            )
+            scam_phrase_count = sum(
+                1 for phrase in self.SCAM_PHRASES if phrase in lowered
+            )
+            inferred_urgent_money = (
+                1
+                if (
+                    high_kw_count == 0
+                    and scam_phrase_count == 0
+                    and "yêu cầu gấp liên quan tiền/tài khoản" in matched
+                )
+                else 0
+            )
+            med_kw_count = sum(
+                1
+                for kw in self.MEDIUM_KEYWORDS
+                if self._has_keyword(lowered, kw)
+                and not self._is_negated_or_warning_context(lowered, kw)
+            )
+            long_text_bonus = 1 if len(cleaned_text) > 180 else 0
+
+            if contract_high:
+                pts = contract_high * 12
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "contract_high_rules",
+                        "count": contract_high,
+                        "points": pts,
+                    }
+                )
+            if contract_med:
+                pts = contract_med * 6
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "contract_medium_rules",
+                        "count": contract_med,
+                        "points": pts,
+                    }
+                )
+            total_high = high_kw_count + scam_phrase_count + inferred_urgent_money
+            if total_high:
+                pts = total_high * 8
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "high_risk_signals",
+                        "count": total_high,
+                        "points": pts,
+                    }
+                )
+            if med_kw_count:
+                pts = med_kw_count * 4
+                signal_points += pts
+                breakdown.append(
+                    {
+                        "factor": "medium_risk_keywords",
+                        "count": med_kw_count,
+                        "points": pts,
+                    }
+                )
+            if long_text_bonus and not breakdown:
+                signal_points += 5
+                breakdown.append(
+                    {
+                        "factor": "long_text_review",
+                        "count": 1,
+                        "points": 5,
+                    }
+                )
+
+        if detected_level == "Cao":
+            risk_score = max(70, min(100, 64 + signal_points))
+            final_level = "Cao"
+        elif detected_level == "Trung bình":
+            risk_score = max(40, min(69, 36 + signal_points))
+            final_level = "Trung bình"
+        else:
+            risk_score = 0
+            final_level = "Thấp"
+
+        return risk_score, final_level, breakdown
+
+    def analyze(
+        self,
+        text: str,
+        content_type: str = "message",
+        explicit_type: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        cleaned = (text or "").strip()
+        resp_type = self._detect_type(cleaned, content_type, explicit_type=explicit_type)
+        db_content_type = "contract" if resp_type == "contract" else "message"
+
+        if resp_type == "link":
+            detected_level, warnings, recommendations = self._analyze_link(cleaned)
+            matched: List[str] = [w["code"] for w in warnings]
+        else:
+            detected_level, warnings, recommendations, matched = self._analyze_text(
+                cleaned, resp_type
+            )
+
+        risk_score, risk_level, score_breakdown = self._calculate_risk_assessment(
+            cleaned_text=cleaned,
+            resp_type=resp_type,
+            detected_level=detected_level,
+            warnings=warnings,
+            matched=matched,
+        )
+
+        if risk_level == "Thấp":
+            summary = "Tin nhắn/nội dung an toàn, chưa phát hiện dấu hiệu lừa đảo hay rủi ro."
         elif risk_level == "Trung bình":
-            recommendations.append("Tạm dừng thao tác và kiểm chứng kỹ thông tin qua kênh chính thức trước khi tiếp tục.")
+            summary = (
+                warnings[0]["message"]
+                if warnings
+                else "Nội dung có yếu tố cần lưu ý trước khi xác nhận."
+            )
         else:
-            recommendations.append("Chưa phát hiện dấu hiệu lừa đảo nổi bật, tuy nhiên vẫn nên kiểm tra kỹ thông tin đối tác.")
-
-        # 2. Hành động chi tiết gắn với từng cảnh báo cụ thể đã phát hiện
-        for warning in warnings:
-            specific_advice = self.warning_advice_map.get(warning["code"])
-            if specific_advice and specific_advice not in recommendations:
-                recommendations.append(specific_advice)
-
-        # 3. Gợi ý mặc định theo loại đầu vào nếu chưa có cảnh báo cụ thể nào
-        if not warnings:
-            if input_type == "contract":
-                recommendations.append("Luôn đọc kỹ điều khoản tiền cọc, giá điện nước và đối chiếu giấy tờ chủ nhà trước khi ký.")
-            elif input_type == "message":
-                recommendations.append("Giữ nguyên tắc không chia sẻ mã OTP, mật khẩu hay ảnh CCCD qua tin nhắn.")
-            elif input_type == "link":
-                recommendations.append("Kiểm tra kỹ tên miền chính xác và biểu tượng khóa HTTPS trước khi đăng nhập.")
-
-        return recommendations
-
-    # =========================================================================
-    # HÀM ĐIỀU PHỐI CHÍNH (ENTRY POINT CHO app.py)
-    # =========================================================================
-
-    def analyze(self, content: str, input_type: str = "message") -> Dict[str, Any]:
-        """
-        Hàm tổng hợp nhận đầu vào từ app.py, trả về JSON thống nhất cho giao diện và lưu lịch sử.
-        Bao gồm cả nhóm khóa chuẩn của app.py ('success', 'type', 'message') và nhóm dữ liệu phân tích chi tiết.
-        """
-        timestamp = datetime.now().isoformat(timespec="seconds")
-
-        if not content or not content.strip():
-            error_msg = "Nội dung đầu vào đang trống. Vui lòng nhập văn bản hoặc đường dẫn cần kiểm tra."
-            return {
-                "success": False,
-                "status": "error",
-                "type": input_type,
-                "input_type": input_type,
-                "analyzed_at": timestamp,
-                "risk_score": 0,
-                "risk_level": "Không xác định",
-                "warning_count": 0,
-                "message": error_msg,
-                "summary": error_msg,
-                "warnings": [],
-                "recommendations": ["Nhập nội dung hợp đồng, tin nhắn hoặc đường link để hệ thống phân tích."],
-            }
-
-        if input_type not in self.SUPPORTED_TYPES:
-            error_msg = f"Loại nội dung '{input_type}' không được hỗ trợ. Chỉ chấp nhận: {sorted(self.SUPPORTED_TYPES)}."
-            return {
-                "success": False,
-                "status": "error",
-                "type": input_type,
-                "input_type": input_type,
-                "analyzed_at": timestamp,
-                "risk_score": 0,
-                "risk_level": "Không xác định",
-                "warning_count": 0,
-                "message": error_msg,
-                "summary": error_msg,
-                "warnings": [],
-                "recommendations": ["Chọn đúng loại nội dung cần kiểm tra: contract, message hoặc link."],
-            }
-
-        # Điều hướng phân tích theo loại đầu vào
-        if input_type == "contract":
-            warnings = self.analyze_contract(content)
-        elif input_type == "message":
-            warnings = self.analyze_message(content)
-        else:
-            warnings = self.analyze_link(content)
-
-        # Tính điểm và xếp loại rủi ro (N2SA-7)
-        risk_info = self.calculate_risk(warnings)
-        risk_score = risk_info["risk_score"]
-        risk_level = risk_info["risk_level"]
-
-        # Sinh gợi ý xử lý chi tiết (N2SA-8)
-        recommendations = self.generate_recommendations(risk_level, input_type, warnings)
-
-        if warnings:
-            summary = f"Phát hiện {len(warnings)} dấu hiệu nghi ngờ — Mức độ rủi ro: {risk_level} ({risk_score}/100)."
-        else:
-            summary = f"Không phát hiện dấu hiệu rủi ro nổi bật — Mức độ rủi ro: {risk_level} ({risk_score}/100)."
+            summary = (
+                warnings[0]["message"]
+                if warnings
+                else "Phát hiện dấu hiệu tin nhắn lừa đảo / rủi ro cao."
+            )
 
         return {
             "success": True,
-            "status": "success",
-            "type": input_type,
-            "input_type": input_type,
-            "analyzed_at": timestamp,
-            "risk_score": risk_score,
+            "status": "ok",
+            "type": resp_type,
+            "content_type": db_content_type,
+            "input_text": cleaned,
             "risk_level": risk_level,
-            "warning_count": len(warnings),
-            "message": summary,
+            "risk_score": risk_score,
+            "score_breakdown": score_breakdown,
+            "warning_summary": summary,
             "summary": summary,
+            "message": summary,
             "warnings": warnings,
+            "warning_count": len(warnings),
             "recommendations": recommendations,
+            "matched_keywords": matched,
+            "details": {
+                "type": resp_type,
+                "content_type": db_content_type,
+                "risk_level": risk_level,
+                "risk_score": risk_score,
+                "score_breakdown": score_breakdown,
+                "matched_keywords": matched,
+                "warning_count": len(warnings),
+            },
+            "checked_at": datetime.now().isoformat(timespec="seconds"),
         }
 
 
-# =========================================================================
-# CÁC HÀM GIAO TIẾP CHO app.py (VIỆT DUY CHỈ CẦN IMPORT VÀ GỌI)
-# =========================================================================
 _default_analyzer = SafeGuardAnalyzer()
 
 
-def analyze_content(content: str, input_type: str = "message") -> Dict[str, Any]:
-    """Hàm tổng hợp dùng chung cho cả 3 loại đầu vào."""
-    return _default_analyzer.analyze(content=content, input_type=input_type)
-
-
-def analyze_contract_text(content: str) -> Dict[str, Any]:
-    """Hàm gọi nhanh cho route /check-contract trong app.py."""
-    return _default_analyzer.analyze(content=content, input_type="contract")
-
-
-def analyze_message_text(content: str) -> Dict[str, Any]:
-    """Hàm gọi nhanh cho route /check-message trong app.py."""
-    return _default_analyzer.analyze(content=content, input_type="message")
-
-
-def analyze_link_url(url: str) -> Dict[str, Any]:
-    """Hàm gọi nhanh cho route /check-link trong app.py."""
-    return _default_analyzer.analyze(content=url, input_type="link")
-
-
-# =========================================================================
-# CHẠY THỬ CỤC BỘ (LOCAL TEST)
-# =========================================================================
-if __name__ == "__main__":
-    import json
-
-    sample_contract = (
-        "Phòng trọ giá rẻ nhiều người đang hỏi chốt gấp, yêu cầu cọc giữ chỗ 2 triệu trước khi xem phòng. "
-        "Không cần ký hợp đồng, lưu ý không hoàn lại cọc trong mọi trường hợp."
+def analyze_content(
+    text: str,
+    content_type: str = "message",
+    explicit_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    return _default_analyzer.analyze(
+        text=text, content_type=content_type, explicit_type=explicit_type
     )
-    sample_message = (
-        "Công an thông báo bạn liên quan điều tra rửa tiền, yêu cầu cập nhật VNeID qua đường dẫn "
-        "http://vneid-xacminh.xyz/capnhat.apk và cung cấp mã OTP ngay trong 10 phút."
+
+
+def analyze_contract_text(text: str) -> Dict[str, Any]:
+    return _default_analyzer.analyze(
+        text=text, content_type="contract", explicit_type="contract"
     )
-    sample_link = "http://vcb-xacminh-baomat-nhanh.xyz/login"
 
-    print("=== TEST 1: HỢP ĐỒNG THUÊ TRỌ ===")
-    print(json.dumps(analyze_contract_text(sample_contract), ensure_ascii=False, indent=2))
 
-    print("\n=== TEST 2: TIN NHẮN LỪA ĐẢO ===")
-    print(json.dumps(analyze_message_text(sample_message), ensure_ascii=False, indent=2))
+def analyze_contract(text: str) -> Dict[str, Any]:
+    return analyze_contract_text(text)
 
-    print("\n=== TEST 3: ĐƯỜNG DẪN GIẢ MẠO ===")
-    print(json.dumps(analyze_link_url(sample_link), ensure_ascii=False, indent=2))
+
+def analyze_message_text(text: str) -> Dict[str, Any]:
+    return _default_analyzer.analyze(
+        text=text, content_type="message", explicit_type="message"
+    )
+
+
+def analyze_message(text: str) -> Dict[str, Any]:
+    return analyze_message_text(text)
+
+
+def analyze_link_text(text: str) -> Dict[str, Any]:
+    return _default_analyzer.analyze(
+        text=text, content_type="link", explicit_type="link"
+    )
+
+
+def analyze_link_url(text: str) -> Dict[str, Any]:
+    return analyze_link_text(text)
+
+
+def analyze_link(text: str) -> Dict[str, Any]:
+    return analyze_link_text(text)
+
+
+def analyze_url(text: str) -> Dict[str, Any]:
+    return analyze_link_text(text)

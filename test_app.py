@@ -1,82 +1,72 @@
-"""
-SafeGuard AI - Unit Tests tích hợp Flask Routes & HTML Template (app.py <-> main.py <-> index.html)
-"""
+from __future__ import annotations
 
+import json
+import os
+from pathlib import Path
+import tempfile
 import unittest
-from app import app
+
+import app as app_module
+import database
 
 
 class TestAppIntegration(unittest.TestCase):
-    """Kiểm chứng luồng form HTML và JSON API trả về đúng mức độ rủi ro, cảnh báo và gợi ý xử lý."""
-
     def setUp(self) -> None:
-        app.config["TESTING"] = True
-        self.client = app.test_client()
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        self._old_db_path = database.DB_PATH
+        self._old_env = os.environ.get("SAFEGUARD_DB_PATH")
+        temp_db = Path(self._tmp_dir.name) / "test_app_history.db"
+        database.DB_PATH = temp_db
+        os.environ["SAFEGUARD_DB_PATH"] = str(temp_db)
+        database.init_history_db()
 
-    def test_index_page_loads(self) -> None:
-        resp = self.client.get("/")
-        html = resp.get_data(as_text=True)
-        self.assertEqual(resp.status_code, 200)
-        self.assertIn("Phân tích nội dung", html)
+        app_module.app.config["TESTING"] = True
+        self.client = app_module.app.test_client()
 
-    def test_form_contract_renders_risk_warnings_and_recommendations(self) -> None:
-        sample = (
-            "Phòng giá rẻ chốt gấp, yêu cầu cọc giữ chỗ 2 triệu trước khi xem phòng. "
-            "Không cần ký hợp đồng, không hoàn lại cọc trong mọi trường hợp."
-        )
-        resp = self.client.post("/check-contract", data={"content": sample})
-        html = resp.get_data(as_text=True)
+    def tearDown(self) -> None:
+        database.DB_PATH = self._old_db_path
+        if self._old_env is None:
+            os.environ.pop("SAFEGUARD_DB_PATH", None)
+        else:
+            os.environ["SAFEGUARD_DB_PATH"] = self._old_env
+        self._tmp_dir.cleanup()
 
-        self.assertEqual(resp.status_code, 200)
-        self.assertNotIn("đang được tích hợp", html)
-        self.assertIn("Nguy hiểm — Rủi ro Cao", html)
-        self.assertIn("Dấu hiệu / Lý do cảnh báo", html)
-        self.assertIn("Gợi ý xử lý an toàn", html)
-
-    def test_form_auto_detects_scam_message_and_link(self) -> None:
-        msg = "Công an yêu cầu cập nhật VNeID qua http://vneid-xacminh.xyz/app.apk và gửi mã OTP ngay."
-        resp_msg = self.client.post("/check-contract", data={"content": msg})
-        html_msg = resp_msg.get_data(as_text=True)
-        self.assertEqual(resp_msg.status_code, 200)
-        self.assertIn("Nguy hiểm — Rủi ro Cao", html_msg)
-
-        resp_link = self.client.post(
-            "/check-contract", data={"content": "http://vcb-xacminh.xyz/login"}
-        )
-        html_link = resp_link.get_data(as_text=True)
-        self.assertEqual(resp_link.status_code, 200)
-        self.assertIn("Đường dẫn (URL)", html_link)
-        self.assertIn("Nguy hiểm — Rủi ro Cao", html_link)
-
-    def test_form_safe_content_renders_safe_badge(self) -> None:
+    def test_empty_input_returns_400(self) -> None:
         resp = self.client.post(
-            "/check-contract",
-            data={"content": "Chiều nay 3 giờ nhóm mình họp ở thư viện nhé."},
+            "/check-message",
+            data=json.dumps({"message": ""}),
+            content_type="application/json",
         )
-        html = resp.get_data(as_text=True)
-        self.assertEqual(resp.status_code, 200)
-        self.assertIn("An toàn — Rủi ro Thấp", html)
-
-    def test_form_empty_input_shows_error(self) -> None:
-        resp = self.client.post("/check-contract", data={"content": "   "})
-        html = resp.get_data(as_text=True)
-        self.assertEqual(resp.status_code, 200)
-        self.assertIn("Vui lòng nhập nội dung cần kiểm tra.", html)
-
-    def test_json_endpoints_still_supported(self) -> None:
-        resp = self.client.post(
-            "/check-contract",
-            json={"content": "Yêu cầu cọc giữ chỗ 2 triệu trước khi xem phòng, không hoàn cọc."},
-        )
+        self.assertEqual(resp.status_code, 400)
         data = resp.get_json()
-        self.assertEqual(resp.status_code, 200)
-        self.assertTrue(data["success"])
-        self.assertEqual(data["risk_level"], "Cao")
-        self.assertTrue(len(data["warnings"]) >= 2)
-        self.assertTrue(len(data["recommendations"]) >= 2)
+        self.assertFalse(data["success"])
+        self.assertIn("message", data)
 
-        resp_err = self.client.post("/check-message", json={"content": ""})
-        self.assertEqual(resp_err.status_code, 400)
+    def test_history_endpoint_and_varying_risk_scores(self) -> None:
+        r1 = self.client.post(
+            "/check-message",
+            data=json.dumps({"message": "Hôm nay trời đẹp"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r1.status_code, 200)
+        d1 = r1.get_json()
+
+        r2 = self.client.post(
+            "/check-message",
+            data=json.dumps({"message": "Cảnh báo khóa tài khoản, chuyển tiền gấp"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r2.status_code, 200)
+        d2 = r2.get_json()
+
+        self.assertNotEqual(d1["risk_score"], d2["risk_score"])
+
+        resp = self.client.get("/history")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertTrue(data["success"])
+        self.assertIn("items", data)
+        self.assertGreaterEqual(len(data["items"]), 2)
 
 
 if __name__ == "__main__":
