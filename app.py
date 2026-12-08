@@ -70,7 +70,7 @@ def _extract_payload(
                 return "", f"Trường '{key}' phải là chuỗi ký tự hợp lệ.", None
             cleaned = val.strip()
             if not cleaned:
-                return "", "Vui lòng nhập nội dung cần kiểm tra.", None
+                continue
             inferred = explicit_type or ("link" if key in ("url", "link") else None)
             return cleaned, None, inferred
 
