@@ -1,24 +1,33 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SafeGuard AI - Phân tích rủi ro & Lịch sử kiểm tra</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SafeGuard AI - Kiểm tra rủi ro trực tuyến</title>
+
   <style>
     :root {
-      --bg: #f4f6f9;
+      --bg: #f3f6fb;
       --card: #ffffff;
-      --text: #1e293b;
+      --text: #162033;
       --muted: #64748b;
-      --border: #e2e8f0;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --safe-bg: #dcfce7;
-      --safe-fg: #166534;
-      --warn-bg: #fef9c3;
-      --warn-fg: #854d0e;
-      --danger-bg: #fee2e2;
-      --danger-fg: #991b1b;
+      --line: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --soft: #eff6ff;
+
+      --low-bg: #ecfdf3;
+      --low-fg: #067647;
+      --low-bd: #abefc6;
+
+      --med-bg: #fffaeb;
+      --med-fg: #b54708;
+      --med-bd: #fedf89;
+
+      --high-bg: #fef3f2;
+      --high-fg: #b42318;
+      --high-bd: #fecdca;
     }
 
     * {
@@ -27,217 +36,419 @@
 
     body {
       margin: 0;
-      padding: 24px 16px;
-      font-family: "Segoe UI", Arial, sans-serif;
-      background: var(--bg);
+      padding: 30px 16px 50px;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #eaf1ff 0%, var(--bg) 300px);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.6;
+    }
+
+    button, textarea {
+      font-family: inherit;
     }
 
     .container {
-      max-width: 920px;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 1000px;
+      margin: auto;
     }
 
+    /* HEADER */
+
     .header {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px 24px;
-      margin-bottom: 18px;
-      display: flex;
-      justify-content: space-between;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .logo {
+      display: inline-flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
+      justify-content: center;
+      width: 62px;
+      height: 62px;
+      border-radius: 18px;
+      background: #dbeafe;
+      font-size: 32px;
+      margin-bottom: 12px;
     }
 
     .header h1 {
-      margin: 0 0 4px 0;
-      font-size: 22px;
+      margin: 0 0 8px;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.8px;
+      color: #15316b;
     }
 
     .header p {
       margin: 0;
       color: var(--muted);
-      font-size: 14px;
+      font-size: 15px;
     }
 
-    .stats {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+    .header-tag {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 5px 13px;
+      border-radius: 30px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 700;
     }
 
-    .stat-pill {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 600;
-    }
+    /* CARD */
 
     .card {
       background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px 24px;
-      margin-bottom: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 25px;
+      margin-bottom: 22px;
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.045);
+      transition: box-shadow .2s ease;
     }
 
-    .card h2 {
-      margin: 0 0 14px 0;
-      font-size: 18px;
+    .card:focus-within {
+      box-shadow: 0 10px 32px rgba(37, 99, 235, .09);
     }
 
-    .mode-switch {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
+    .section-heading {
+      margin: 0 0 6px;
+      font-size: 19px;
+      font-weight: 750;
     }
 
-    .mode-btn {
-      background: #e2e8f0;
-      color: #1e293b;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
+    .section-description {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    /* MODE TABS */
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .tab-btn {
+      padding: 13px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #f8fafc;
+      color: #475569;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
+      transition: .2s;
     }
 
-    .mode-btn.active {
+    .tab-btn:hover {
+      background: var(--soft);
+      border-color: #93b4f8;
+    }
+
+    .tab-btn.active {
       background: var(--primary);
-      color: #ffffff;
+      color: white;
+      border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, .2);
+    }
+
+    /* INPUT */
+
+    label {
+      display: block;
+      margin-bottom: 9px;
+      font-size: 14px;
+      font-weight: 700;
     }
 
     textarea {
+      display: block;
       width: 100%;
-      min-height: 120px;
-      padding: 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-family: inherit;
+      min-height: 180px;
+      padding: 15px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      background: #fcfdff;
+      color: var(--text);
       font-size: 14px;
+      line-height: 1.7;
       resize: vertical;
+      outline: none;
+      transition: .2s;
     }
 
     textarea:focus {
-      outline: 2px solid rgba(29, 78, 216, 0.25);
       border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .10);
+      background: white;
     }
 
+    textarea::placeholder {
+      color: #94a3b8;
+    }
+
+    .input-hint {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* BUTTONS */
+
     .actions {
-      margin-top: 12px;
       display: flex;
       gap: 10px;
       flex-wrap: wrap;
+      margin-top: 18px;
     }
 
-    .btn-primary {
+    button {
+      min-height: 42px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    button:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid rgba(37, 99, 235, .25);
+      outline-offset: 3px;
+    }
+
+    .primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 22px;
       background: var(--primary);
-      color: #ffffff;
+      color: white;
       border: none;
-      border-radius: 8px;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
     }
 
-    .btn-primary:hover {
+    .primary:hover {
       background: var(--primary-hover);
+      transform: translateY(-1px);
     }
 
-    .btn-secondary {
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
+    .primary:disabled {
+      opacity: .65;
+      cursor: wait;
+      transform: none;
     }
+
+    .secondary {
+      padding: 10px 14px;
+      background: #f8fafc;
+      color: #334155;
+      border: 1px solid var(--line);
+    }
+
+    .secondary:hover {
+      background: var(--soft);
+      border-color: #b8c9e8;
+    }
+
+    /* STATUS */
+
+    .status-msg {
+      display: none;
+      align-items: center;
+      gap: 11px;
+      margin-top: 17px;
+      padding: 13px 15px;
+      border: 1px solid #bfdbfe;
+      border-radius: 11px;
+      background: #eff6ff;
+      color: #1e40af;
+      font-size: 13.5px;
+    }
+
+    .status-msg.show {
+      display: flex;
+    }
+
+    .status-msg.error {
+      background: var(--high-bg);
+      color: var(--high-fg);
+      border-color: var(--high-bd);
+    }
+
+    .status-msg.success {
+      background: var(--low-bg);
+      color: var(--low-fg);
+      border-color: var(--low-bd);
+    }
+
+    .status-spinner {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error-msg {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--high-bg);
+      color: var(--high-fg);
+      border: 1px solid var(--high-bd);
+      font-size: 13.5px;
+    }
+
+    .error-msg.show {
+      display: block;
+    }
+
+    /* RESULT */
 
     .result-box {
-      margin-top: 16px;
-      padding: 14px 16px;
-      border-radius: 10px;
-      background: #f8fafc;
-      border: 1px solid var(--border);
+      display: none;
+      border-top: 4px solid var(--primary);
+    }
+
+    .result-box.show {
+      display: block;
+      animation: appear .3s ease;
+    }
+
+    @keyframes appear {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     .result-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 8px;
+      margin-bottom: 17px;
+    }
+
+    .result-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
     }
 
     .badge {
       display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
+      padding: 7px 14px;
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 750;
+      border: 1px solid transparent;
     }
 
-    .badge-SAFE {
-      background: var(--safe-bg);
-      color: var(--safe-fg);
+    .badge-low {
+      background: var(--low-bg);
+      color: var(--low-fg);
+      border-color: var(--low-bd);
     }
 
-    .badge-WARNING {
-      background: var(--warn-bg);
-      color: var(--warn-fg);
+    .badge-med {
+      background: var(--med-bg);
+      color: var(--med-fg);
+      border-color: var(--med-bd);
     }
 
-    .badge-DANGER {
-      background: var(--danger-bg);
-      color: var(--danger-fg);
+    .badge-high {
+      background: var(--high-bg);
+      color: var(--high-fg);
+      border-color: var(--high-bd);
     }
 
-    .rec-list {
-      margin: 8px 0 0 0;
-      padding-left: 20px;
-      color: #334155;
+    .summary-text {
+      margin: 0 0 18px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 11px;
       font-size: 14px;
     }
+
+    .list-block {
+      margin-top: 20px;
+    }
+
+    .list-block h4 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: #334155;
+    }
+
+    .list-block ul {
+      margin: 0;
+      padding-left: 22px;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .list-block li {
+      padding-left: 3px;
+      margin-bottom: 5px;
+    }
+
+    /* HISTORY */
 
     .history-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
+      gap: 12px;
+      margin-bottom: 18px;
     }
 
-    .history-header h2 {
+    .history-header h3 {
       margin: 0;
+      font-size: 19px;
+      font-weight: 800;
     }
 
     .history-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 11px;
     }
 
     .history-item {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      background: #fcfcfd;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fafcff;
+      transition: .2s;
+    }
+
+    .history-item:hover {
+      border-color: #a9c3f5;
+      background: #f5f8ff;
     }
 
     .history-meta {
@@ -246,311 +457,691 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 6px;
-      font-size: 13px;
+      margin-bottom: 8px;
       color: var(--muted);
+      font-size: 12px;
     }
 
-    .history-text {
-      margin: 0 0 4px 0;
-      font-size: 14px;
+    .history-input {
+      margin-bottom: 5px;
       color: var(--text);
+      font-size: 13.5px;
+      font-weight: 700;
       word-break: break-word;
     }
 
     .history-summary {
-      margin: 0;
+      color: var(--muted);
       font-size: 13px;
-      color: #475569;
+    }
+
+    .empty-state {
+      padding: 22px;
+      text-align: center;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      font-size: 13px;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 28px;
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 640px) {
+      body {
+        padding: 20px 12px 35px;
+      }
+
+      .header h1 {
+        font-size: 26px;
+      }
+
+      .header p {
+        font-size: 13px;
+      }
+
+      .card {
+        padding: 17px;
+        border-radius: 14px;
+        margin-bottom: 15px;
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .actions button {
+        width: 100%;
+        padding: 10px 7px;
+        font-size: 12px;
+      }
+
+      .actions .primary {
+        grid-column: 1 / -1;
+      }
+
+      .result-top {
+        align-items: flex-start;
+      }
+
+      .history-header h3 {
+        font-size: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+      }
     }
   </style>
 </head>
+
 <body>
   <div class="container">
-    <div class="header">
-      <div>
-        <h1>SafeGuard AI</h1>
-        <p>Kiểm tra rủi ro hợp đồng, tin nhắn & đường dẫn kèm lịch sử lưu trữ SQLite</p>
-      </div>
-      <div class="stats">
-        <span class="stat-pill" id="stat-total">Tổng lịch sử: 0</span>
-        <span class="stat-pill" id="stat-danger">Rủi ro cao: 0</span>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2>Kiểm tra nội dung</h2>
-      <div class="mode-switch">
-        <button type="button" class="mode-btn active" id="mode-contract" data-mode="contract">
-          Hợp đồng
+    <!-- HEADER -->
+    <header class="header">
+      <div class="logo">🛡️</div>
+      <h1>SafeGuard AI</h1>
+      <p>Trợ lý nhận diện rủi ro hợp đồng và phòng tránh lừa đảo trực tuyến</p>
+      <span class="header-tag">HỆ THỐNG KIỂM TRA AN TOÀN</span>
+    </header>
+
+    <!-- INPUT CARD -->
+    <section class="card">
+      <h2 class="section-heading">Kiểm tra nội dung</h2>
+      <p class="section-description">
+        Chọn loại nội dung và nhập thông tin bạn muốn kiểm tra.
+      </p>
+
+      <div class="mode-tabs" role="tablist">
+        <button
+          type="button"
+          class="tab-btn active"
+          data-mode="message"
+          onclick="setMode('message')">
+          💬 Tin nhắn / Link
         </button>
-        <button type="button" class="mode-btn" id="mode-message" data-mode="message">
-          Tin nhắn / Link
+
+        <button
+          type="button"
+          class="tab-btn"
+          data-mode="contract"
+          onclick="setMode('contract')">
+          📄 Hợp đồng
         </button>
       </div>
+
+      <label id="inputLabel" for="contentInput">
+        Nội dung tin nhắn hoặc đường link cần kiểm tra
+      </label>
 
       <textarea
-        id="content-input"
-        placeholder="Nhập nội dung hợp đồng, điều khoản thanh toán/đặt cọc, hoặc tin nhắn / đường dẫn đáng ngờ..."
+        id="contentInput"
+        placeholder="Dán nội dung tin nhắn, đường link hoặc điều khoản hợp đồng vào đây..."
+        maxlength="20000"
       ></textarea>
 
+      <div class="input-hint">
+        <span>Hãy kiểm tra kỹ nội dung trước khi gửi.</span>
+        <span id="charCount">0 ký tự</span>
+      </div>
+
+      <div id="errorBox" class="error-msg" role="alert"></div>
+
       <div class="actions">
-        <button type="button" class="btn-primary" id="btn-analyze">Phân tích ngay</button>
-        <button type="button" class="btn-secondary" id="btn-sample">Điền ví dụ mẫu</button>
-        <button type="button" class="btn-secondary" id="btn-clear">Xóa nội dung</button>
+        <button
+          id="analyzeBtn"
+          type="button"
+          class="primary"
+          onclick="analyzeInput()">
+          🔍 Phân tích ngay
+        </button>
+
+        <button
+          type="button"
+          class="secondary"
+          onclick="fillSample('safe')">
+          ✓ Mẫu an toàn
+        </button>
+
+        <button
+          type="button"
+          class="secondary"
+          onclick="fillSample('scam')">
+          ⚠ Mẫu lừa đảo
+        </button>
+
+        <button
+          type="button"
+          class="secondary"
+          onclick="fillSample('contract')">
+          📄 Mẫu hợp đồng
+        </button>
+
+        <button
+          type="button"
+          class="secondary"
+          onclick="clearInput()">
+          ✕ Xóa nội dung
+        </button>
       </div>
 
-      <div class="result-box" id="result-box">
-        <div class="result-top">
-          <strong>Kết quả phân tích</strong>
-          <span class="badge badge-SAFE" id="result-badge">SẴN SÀNG</span>
-        </div>
-        <div id="result-summary">Nhập nội dung và bấm "Phân tích ngay" để xem mức độ cảnh báo.</div>
-        <ul class="rec-list" id="result-recommendations"></ul>
+      <div
+        id="statusBox"
+        class="status-msg"
+        role="status"
+        aria-live="polite">
       </div>
-    </div>
+    </section>
 
-    <div class="card">
+    <!-- RESULT CARD -->
+    <section id="resultCard" class="card result-box">
+      <div class="result-top">
+        <h2 class="result-title">📊 Kết quả phân tích</h2>
+        <span id="riskBadge" class="badge badge-low">
+          Thấp (Điểm rủi ro: 0/100)
+        </span>
+      </div>
+
+      <p id="summaryText" class="summary-text"></p>
+
+      <div class="list-block">
+        <h4>⚠️ Cảnh báo phát hiện</h4>
+        <ul id="warningsList"></ul>
+      </div>
+
+      <div class="list-block">
+        <h4>✓ Khuyến nghị xử lý</h4>
+        <ul id="recommendationsList"></ul>
+      </div>
+    </section>
+
+    <!-- HISTORY CARD -->
+    <section class="card">
       <div class="history-header">
-        <h2>Lịch sử kiểm tra gần đây</h2>
-        <button type="button" class="btn-secondary" id="btn-refresh-history">Tải lại lịch sử</button>
+        <h3>🕘 Lịch sử kiểm tra</h3>
+        <button
+          type="button"
+          class="secondary"
+          onclick="loadHistory()">
+          ↻ Làm mới
+        </button>
       </div>
-      <ul class="history-list" id="history-list">
-        <li class="history-item">Đang tải lịch sử kiểm tra...</li>
-      </ul>
-    </div>
+
+      <div id="historyList" class="history-list">
+        {% if history %}
+          {% for item in history %}
+            <div class="history-item">
+              <div class="history-meta">
+                <span>
+                  <strong>
+                    {{ "Hợp đồng" if item.content_type == "contract" else "Tin nhắn / Link" }}
+                  </strong>
+                  · Mức:
+                  <strong>{{ item.risk_level }}</strong>
+                </span>
+                <span>{{ item.created_at }}</span>
+              </div>
+
+              <div class="history-input">
+                {{ item.input_text }}
+              </div>
+
+              <div class="history-summary">
+                {{ item.warning_summary }}
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">
+            📋 Chưa có lịch sử kiểm tra nào.
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <footer class="footer">
+      SafeGuard AI · Hỗ trợ nhận diện và cảnh báo rủi ro trực tuyến
+    </footer>
+
   </div>
 
   <script>
-    (function () {
-      let currentMode = "contract";
+    let currentMode = "message";
 
-      const FALLBACK_HISTORY = [
-        {
-          id: 1,
-          content_type: "Hợp đồng",
-          input_text: "Đặt cọc 5.000.000đ giữ phòng, chấm dứt sớm mất toàn bộ tiền cọc và bồi thường thêm 1 tháng tiền nhà.",
-          risk_level: "DANGER",
-          warning_summary: "Phát hiện điều khoản mất tiền cọc, yêu cầu đặt cọc và bồi thường thiệt hại.",
-          created_at: "Hôm nay"
-        },
-        {
-          id: 2,
-          content_type: "Tin nhắn / Link",
-          input_text: "Thông báo tài khoản cần xác minh mã OTP khẩn cấp tại đường dẫn lạ.",
-          risk_level: "WARNING",
-          warning_summary: "Phát hiện yêu cầu cung cấp mã OTP và tạo tâm lý khẩn cấp.",
-          created_at: "Hôm nay"
-        }
-      ];
+    const contentInput = document.getElementById("contentInput");
 
-      function escapeHtml(value) {
-        return String(value ?? "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#39;");
+    // ĐẾM SỐ KÝ TỰ
+    contentInput.addEventListener("input", function () {
+      document.getElementById("charCount").textContent =
+        this.value.length + " ký tự";
+    });
+
+    // CHỌN CHẾ ĐỘ KIỂM TRA
+    function setMode(mode) {
+      currentMode = mode;
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const active = btn.dataset.mode === mode;
+
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+
+      const label = document.getElementById("inputLabel");
+
+      if (mode === "contract") {
+        label.textContent =
+          "Nội dung điều khoản hợp đồng cần kiểm tra";
+
+        contentInput.placeholder =
+          "Dán nội dung hợp đồng thuê trọ vào đây...";
+      } else {
+        label.textContent =
+          "Nội dung tin nhắn hoặc đường link cần kiểm tra";
+
+        contentInput.placeholder =
+          "Dán nội dung tin nhắn hoặc đường link nghi ngờ vào đây...";
       }
 
-      function normalizeBadgeClass(level) {
-        const up = String(level || "SAFE").toUpperCase();
-        if (up === "DANGER") return "badge-DANGER";
-        if (up === "WARNING") return "badge-WARNING";
-        return "badge-SAFE";
+      hideError();
+      hideStatus();
+    }
+
+    // ĐIỀN DỮ LIỆU MẪU
+    function fillSample(type) {
+      if (type === "safe") {
+        setMode("message");
+
+        contentInput.value =
+          "[ACB Alert] Quý khách vui lòng cập nhật thông tin sinh trắc học trực tiếp trên ứng dụng ACB ONE hoặc tại chi nhánh gần nhất. ACB không gửi link yêu cầu nhập mật khẩu/OTP.";
+
+      } else if (type === "scam") {
+        setMode("message");
+
+        contentInput.value =
+          "Cảnh báo tài khoản sắp bị khóa khẩn cấp! Vui lòng chuyển tiền gấp và cung cấp mã OTP để xác minh ngay.";
+
+      } else if (type === "contract") {
+        setMode("contract");
+
+        contentInput.value =
+          "Bên thuê đặt cọc 3 tháng, không hoàn lại cọc nếu hủy hợp đồng sớm và chịu bồi thường thiệt hại.";
       }
 
-      function updateStats(items) {
-        const totalEl = document.getElementById("stat-total");
-        const dangerEl = document.getElementById("stat-danger");
-        const list = Array.isArray(items) ? items : [];
-        const dangerCount = list.filter(
-          (item) => String(item.risk_level || "").toUpperCase() === "DANGER"
-        ).length;
-        if (totalEl) totalEl.textContent = "Tổng lịch sử: " + list.length;
-        if (dangerEl) dangerEl.textContent = "Rủi ro cao: " + dangerCount;
+      updateCharCount();
+      hideError();
+      hideStatus();
+    }
+
+    // CẬP NHẬT SỐ KÝ TỰ
+    function updateCharCount() {
+      document.getElementById("charCount").textContent =
+        contentInput.value.length + " ký tự";
+    }
+
+    // XÓA NỘI DUNG
+    function clearInput() {
+      contentInput.value = "";
+
+      updateCharCount();
+
+      document.getElementById("resultCard").classList.remove("show");
+
+      hideError();
+      hideStatus();
+
+      contentInput.focus();
+    }
+
+    // HIỂN THỊ LỖI
+    function showError(msg) {
+      const box = document.getElementById("errorBox");
+
+      box.textContent = msg;
+      box.classList.add("show");
+    }
+
+    function hideError() {
+      const box = document.getElementById("errorBox");
+
+      box.textContent = "";
+      box.classList.remove("show");
+    }
+
+    // HIỂN THỊ TRẠNG THÁI
+    function showStatus(message, type = "info", loading = false) {
+      const box = document.getElementById("statusBox");
+
+      box.className = "status-msg show";
+
+      if (type === "error") {
+        box.classList.add("error");
       }
 
-      function renderHistory(items) {
-        const listEl = document.getElementById("history-list");
-        if (!listEl) return;
-
-        const rows = Array.isArray(items) && items.length > 0 ? items : FALLBACK_HISTORY;
-        updateStats(rows);
-
-        listEl.innerHTML = rows
-          .map((item) => {
-            const level = escapeHtml((item.risk_level || "SAFE").toUpperCase());
-            const badgeCls = normalizeBadgeClass(level);
-            const contentType = escapeHtml(item.content_type || "Kiểm tra");
-            const createdAt = escapeHtml(item.created_at || "");
-            const inputText = escapeHtml(item.input_text || "");
-            const summary = escapeHtml(item.warning_summary || "");
-
-            return (
-              '<li class="history-item">' +
-              '<div class="history-meta">' +
-              '<span><strong>' + contentType + '</strong>' + (createdAt ? " · " + createdAt : "") + "</span>" +
-              '<span class="badge ' + badgeCls + '">' + level + "</span>" +
-              "</div>" +
-              '<p class="history-text">' + inputText + "</p>" +
-              (summary ? '<p class="history-summary">' + summary + "</p>" : "") +
-              "</li>"
-            );
-          })
-          .join("");
+      if (type === "success") {
+        box.classList.add("success");
       }
 
-      async function loadHistory() {
-        renderHistory(FALLBACK_HISTORY);
+      box.replaceChildren();
+
+      if (loading) {
+        const spinner = document.createElement("span");
+
+        spinner.className = "status-spinner";
+        spinner.setAttribute("aria-hidden", "true");
+
+        box.appendChild(spinner);
+      }
+
+      const text = document.createElement("span");
+
+      text.textContent = message;
+
+      box.appendChild(text);
+    }
+
+    function hideStatus() {
+      const box = document.getElementById("statusBox");
+
+      box.className = "status-msg";
+      box.textContent = "";
+    }
+
+    // PHÂN LOẠI MỨC ĐỘ RỦI RO
+    function badgeClass(level) {
+      const norm = (level || "").toLowerCase();
+
+      if (
+        norm.includes("cao") ||
+        norm.includes("danger") ||
+        norm.includes("high")
+      ) {
+        return "badge badge-high";
+      }
+
+      if (
+        norm.includes("trung bình") ||
+        norm.includes("warning") ||
+        norm.includes("medium")
+      ) {
+        return "badge badge-med";
+      }
+
+      return "badge badge-low";
+    }
+
+    // HIỂN THỊ DANH SÁCH
+    function renderList(elId, items, fallbackText) {
+      const ul = document.getElementById(elId);
+
+      ul.innerHTML = "";
+
+      if (!items || items.length === 0) {
+        const li = document.createElement("li");
+
+        li.textContent = fallbackText;
+
+        ul.appendChild(li);
+
+        return;
+      }
+
+      items.forEach((item) => {
+        const li = document.createElement("li");
+
+        li.textContent =
+          typeof item === "string"
+            ? item
+            : (item.message || JSON.stringify(item));
+
+        ul.appendChild(li);
+      });
+    }
+
+    // PHÂN TÍCH NỘI DUNG
+    async function analyzeInput() {
+      hideError();
+      hideStatus();
+
+      const text = contentInput.value.trim();
+
+      // KIỂM TRA DỮ LIỆU ĐẦU VÀO
+      if (!text) {
+        showError("Vui lòng nhập nội dung cần kiểm tra trước khi phân tích.");
+        contentInput.focus();
+        return;
+      }
+
+      const endpoint =
+        currentMode === "contract"
+          ? "/check-contract"
+          : "/check-message";
+
+      // GIỮ NGUYÊN CẤU TRÚC PAYLOAD BACKEND
+      const payload =
+        currentMode === "contract"
+          ? {
+              contract_text: text,
+              content: text,
+              type: "contract"
+            }
+          : {
+              content: text,
+              message: text
+            };
+
+      const analyzeButton = document.getElementById("analyzeBtn");
+
+      // TRẠNG THÁI ĐANG XỬ LÝ
+      analyzeButton.disabled = true;
+      analyzeButton.textContent = "Đang phân tích...";
+
+      showStatus(
+        "Đang gửi dữ liệu và phân tích. Vui lòng chờ trong giây lát.",
+        "info",
+        true
+      );
+
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        let data;
+
         try {
-          const res = await fetch("/history", { cache: "no-store" });
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data && Array.isArray(data.history) && data.history.length > 0) {
-            renderHistory(data.history);
-          }
-        } catch (err) {
-          // Giữ dữ liệu dự phòng nếu chưa kết nối được API
+          data = await resp.json();
+        } catch (_) {
+          throw new Error(
+            "Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại."
+          );
         }
-      }
 
-      function setMode(mode) {
-        currentMode = mode === "message" ? "message" : "contract";
-        const btnContract = document.getElementById("mode-contract");
-        const btnMessage = document.getElementById("mode-message");
-        const textarea = document.getElementById("content-input");
+        if (!resp.ok || data.success === false) {
+          const message =
+            data.message ||
+            `Yêu cầu không thành công (HTTP ${resp.status}).`;
 
-        if (btnContract) btnContract.classList.toggle("active", currentMode === "contract");
-        if (btnMessage) btnMessage.classList.toggle("active", currentMode === "message");
-        if (textarea) {
-          textarea.placeholder =
-            currentMode === "contract"
-              ? "Nhập nội dung hợp đồng, điều khoản đặt cọc, phạt vi phạm hoặc bồi thường..."
-              : "Nhập nội dung tin nhắn, cảnh báo tài khoản, mã OTP hoặc đường dẫn cần kiểm tra...";
-        }
-      }
+          showError(message);
+          showStatus(message, "error");
 
-      function renderAnalysisResult(data) {
-        const badgeEl = document.getElementById("result-badge");
-        const summaryEl = document.getElementById("result-summary");
-        const recListEl = document.getElementById("result-recommendations");
-
-        const level = String(data.risk_level || "SAFE").toUpperCase();
-        const score = typeof data.risk_score === "number" ? " (Điểm rủi ro: " + data.risk_score + "/100)" : "";
-
-        if (badgeEl) {
-          badgeEl.className = "badge " + normalizeBadgeClass(level);
-          badgeEl.textContent = level + score;
-        }
-        if (summaryEl) {
-          summaryEl.textContent = data.warning_summary || data.message || "Đã hoàn tất phân tích.";
-        }
-        if (recListEl) {
-          const recs = Array.isArray(data.recommendations) ? data.recommendations : [];
-          recListEl.innerHTML = recs.map((r) => "<li>" + escapeHtml(r) + "</li>").join("");
-        }
-      }
-
-      async function handleAnalyze() {
-        const textarea = document.getElementById("content-input");
-        const summaryEl = document.getElementById("result-summary");
-        const content = textarea ? textarea.value.trim() : "";
-
-        if (!content) {
-          if (summaryEl) summaryEl.textContent = "Vui lòng nhập nội dung trước khi phân tích.";
           return;
         }
 
-        if (summaryEl) summaryEl.textContent = "Đang phân tích và lưu lịch sử...";
+        // HIỂN THỊ MỨC ĐỘ RỦI RO
+        const level = data.risk_level || "Thấp";
 
-        const endpoint = currentMode === "contract" ? "/check-contract" : "/check-message";
-        try {
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ content: content, mode: currentMode })
-          });
-          const data = await res.json();
-          if (!res.ok || !data.success) {
-            if (summaryEl) summaryEl.textContent = data.message || "Không thể phân tích nội dung.";
-            return;
-          }
-          renderAnalysisResult(data);
-          await loadHistory();
-        } catch (err) {
-          if (summaryEl) summaryEl.textContent = "Lỗi kết nối tới máy chủ Flask.";
+        const score =
+          typeof data.risk_score === "number"
+            ? data.risk_score
+            : 0;
+
+        const badge = document.getElementById("riskBadge");
+
+        badge.className = badgeClass(level);
+
+        badge.textContent =
+          `${level} (Điểm rủi ro: ${score}/100)`;
+
+        // HIỂN THỊ TÓM TẮT
+        document.getElementById("summaryText").textContent =
+          data.warning_summary || data.summary || "";
+
+        // HIỂN THỊ CẢNH BÁO
+        renderList(
+          "warningsList",
+          data.warnings,
+          "Không có cảnh báo rủi ro nào được phát hiện."
+        );
+
+        // HIỂN THỊ KHUYẾN NGHỊ
+        renderList(
+          "recommendationsList",
+          data.recommendations,
+          "Luôn kiểm tra kỹ nguồn thông tin trước khi giao dịch."
+        );
+
+        // HIỂN THỊ KẾT QUẢ
+        const resultCard = document.getElementById("resultCard");
+
+        resultCard.classList.add("show");
+
+        showStatus(
+          "Phân tích hoàn tất. Hãy xem mức độ rủi ro và khuyến nghị bên dưới.",
+          "success"
+        );
+
+        // CẬP NHẬT LỊCH SỬ
+        await loadHistory();
+
+        resultCard.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+
+      } catch (err) {
+        const message =
+          err.message ||
+          "Lỗi kết nối tới máy chủ phân tích. Vui lòng thử lại.";
+
+        showError(message);
+        showStatus(message, "error");
+
+      } finally {
+        // KHÔI PHỤC NÚT PHÂN TÍCH
+        analyzeButton.disabled = false;
+        analyzeButton.textContent = "🔍 Phân tích ngay";
+      }
+    }
+
+    // TẢI LỊCH SỬ
+    async function loadHistory() {
+      const listEl = document.getElementById("historyList");
+
+      try {
+        const resp = await fetch("/history?limit=15");
+
+        if (!resp.ok) {
+          throw new Error("Không thể tải lịch sử.");
+        }
+
+        const data = await resp.json();
+
+        const items = data.items || data.history || [];
+
+        listEl.innerHTML = "";
+
+        if (!items.length) {
+          const empty = document.createElement("div");
+
+          empty.className = "empty-state";
+          empty.textContent = "📋 Chưa có lịch sử kiểm tra nào.";
+
+          listEl.appendChild(empty);
+
+          return;
+        }
+
+        items.forEach((item) => {
+          const div = document.createElement("div");
+
+          div.className = "history-item";
+
+          const typeLabel =
+            item.content_type === "contract"
+              ? "Hợp đồng"
+              : "Tin nhắn / Link";
+
+          const meta = document.createElement("div");
+
+          meta.className = "history-meta";
+
+          const type = document.createElement("span");
+
+          const strong = document.createElement("strong");
+
+          strong.textContent = typeLabel;
+
+          type.appendChild(strong);
+
+          type.appendChild(
+            document.createTextNode(
+              " · Mức: " + (item.risk_level || "")
+            )
+          );
+
+          const date = document.createElement("span");
+
+          date.textContent = item.created_at || "";
+
+          meta.appendChild(type);
+          meta.appendChild(date);
+
+          const inputDiv = document.createElement("div");
+
+          inputDiv.className = "history-input";
+          inputDiv.textContent = item.input_text || "";
+
+          const sumDiv = document.createElement("div");
+
+          sumDiv.className = "history-summary";
+          sumDiv.textContent = item.warning_summary || "";
+
+          div.appendChild(meta);
+          div.appendChild(inputDiv);
+          div.appendChild(sumDiv);
+
+          listEl.appendChild(div);
+        });
+
+      } catch (_) {
+        if (!listEl.children.length) {
+          const empty = document.createElement("div");
+
+          empty.className = "empty-state";
+          empty.textContent =
+            "Chưa thể tải lịch sử. Vui lòng thử làm mới.";
+
+          listEl.appendChild(empty);
         }
       }
-
-      function fillSample() {
-        const textarea = document.getElementById("content-input");
-        if (!textarea) return;
-        if (currentMode === "contract") {
-          textarea.value =
-            "Bên thuê chuyển khoản đặt cọc 4.000.000đ. Nếu hủy hợp đồng trước hạn sẽ mất tiền cọc và bồi thường thêm 2.000.000đ.";
-        } else {
-          textarea.value =
-            "Cảnh báo khẩn cấp: Tài khoản của bạn sắp bị khóa, vui lòng nhập mã OTP tại http://kiem-tra-tai-khoan.example để nhận thưởng.";
-        }
-      }
-
-      function clearInput() {
-        const textarea = document.getElementById("content-input");
-        if (textarea) textarea.value = "";
-      }
-
-      const btnContract = document.getElementById("mode-contract");
-      const btnMessage = document.getElementById("mode-message");
-      const btnAnalyze = document.getElementById("btn-analyze");
-      const btnSample = document.getElementById("btn-sample");
-      const btnClear = document.getElementById("btn-clear");
-      const btnRefresh = document.getElementById("btn-refresh-history");
-
-      if (btnContract) btnContract.addEventListener("click", () => setMode("contract"));
-      if (btnMessage) btnMessage.addEventListener("click", () => setMode("message"));
-      if (btnAnalyze) btnAnalyze.addEventListener("click", handleAnalyze);
-      if (btnSample) btnSample.addEventListener("click", fillSample);
-      if (btnClear) btnClear.addEventListener("click", clearInput);
-      if (btnRefresh) btnRefresh.addEventListener("click", loadHistory);
-
-      document.addEventListener("DOMContentLoaded", loadHistory);
-      window.addEventListener("load", loadHistory);
-      loadHistory();
-    })();
+    }
   </script>
 </body>
-<<<<<<< HEAD
 </html>
-=======
-</html>
-<section>
-  <h2>Lịch sử kiểm tra</h2>
-  {% if history_items %}
-    <table border="1" cellpadding="6" cellspacing="0">
-      <thead>
-        <tr>
-          <th>Thời gian</th>
-          <th>Loại</th>
-          <th>Nội dung</th>
-          <th>Mức rủi ro</th>
-          <th>Tóm tắt cảnh báo</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for item in history_items %}
-          <tr>
-            <td>{{ item.created_at }}</td>
-            <td>{{ item.content_type }}</td>
-            <td>{{ item.input_text }}</td>
-            <td>{{ item.risk_level }}</td>
-            <td>{{ item.warning_summary }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    <p>Chưa có lịch sử kiểm tra nào.</p>
-  {% endif %}
-</section>
->>>>>>> origin/main

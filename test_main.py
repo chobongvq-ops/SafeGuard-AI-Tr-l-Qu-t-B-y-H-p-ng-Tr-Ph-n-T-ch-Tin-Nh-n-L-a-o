@@ -33,7 +33,7 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertEqual(res["risk_level"], "Cao")
         self.assertGreaterEqual(res["risk_score"], 70)
         self.assertGreaterEqual(res["warning_count"], 3)
-        self.assertTrue(len(res["recommendations"]) >= 2)
+        self.assertGreaterEqual(len(res["recommendations"]), 2)
 
     def test_medium_risk_contract_terms(self) -> None:
         text = "Hai bên thống nhất điều khoản bồi thường khi đơn phương chấm dứt hợp đồng."
@@ -127,17 +127,17 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertIn(res["risk_level"], ("Trung bình", "Cao"))
 
     def test_edge_cases_special_characters_and_numeric_strings(self) -> None:
-        # Chuỗi số thập phân không bị nhận nhầm là URL
         res_num = analyze_content("12.500.000")
         self.assertEqual(res_num["type"], "message")
         self.assertEqual(res_num["risk_level"], "Thấp")
 
-        # URL có dấu câu ở cuối trong tin nhắn vẫn được bóc tách chuẩn
         res_punct = analyze_message_text("Xem gấp tại (https://bit.ly/kiem-tra-ngay)!")
         self.assertEqual(res_punct["risk_level"], "Trung bình")
 
     def test_schema_compatibility_with_app_and_database(self) -> None:
-        res = analyze_content("Chuyển khoản gấp 5 triệu để nhận thưởng ngay!", content_type="message")
+        res = analyze_content(
+            "Chuyển khoản gấp 5 triệu để nhận thưởng ngay!", content_type="message"
+        )
         required_keys = {
             "success",
             "status",
@@ -158,7 +158,6 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
             "checked_at",
         }
         self.assertTrue(required_keys.issubset(res.keys()))
-        # Kiểm tra tương thích 2 chiều với database.py
         db_risk = to_db_risk(res["risk_level"])
         self.assertEqual(db_risk, "DANGER")
         self.assertEqual(to_vi_risk(db_risk), res["risk_level"])
