@@ -71,3 +71,38 @@ class TestAppIntegration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+    def test_invalid_and_empty_payloads(self) -> None:
+        invalid_cases = [
+            ("/check-message", {}),
+            ("/check-message", {"message": "    "}),
+            ("/check-message", {"message": 12345}),
+            ("/check-message", {"message": ["không hợp lệ"]}),
+            ("/check-contract", {"contract": ""}),
+            ("/check-contract", {"contract": None}),
+        ]
+        for endpoint, payload in invalid_cases:
+            resp = self.client.post(
+                endpoint,
+                data=json.dumps(payload),
+                content_type="application/json",
+            )
+            self.assertEqual(resp.status_code, 400, f"Failed at {endpoint} with {payload}")
+            body = resp.get_json()
+            self.assertFalse(body.get("success", False))
+
+    def test_long_text_and_special_characters(self) -> None:
+        long_text = "Cảnh báo chuyển khoản khẩn cấp! <script>alert(1)</script> ' OR 1=1 -- " * 60
+        for endpoint, key in [("/check-message", "message"), ("/check-contract", "contract")]:
+            resp = self.client.post(
+                endpoint,
+                data=json.dumps({key: long_text}),
+                content_type="application/json",
+            )
+            self.assertIn(resp.status_code, (200, 400))
+            self.assertNotEqual(resp.status_code, 500)
+
+    def test_history_limit_edge_cases(self) -> None:
+        for query in ["?limit=abc", "?limit=0", "?limit=-5", "?limit=9999"]:
+            resp = self.client.get(f"/history{query}")
+            self.assertIn(resp.status_code, (200, 400))
+            self.assertNotEqual(resp.status_code, 500)
