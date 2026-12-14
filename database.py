@@ -50,6 +50,12 @@ def _resolve_db_path() -> Path:
     return Path(DB_PATH)
 
 
+def _db_key(target_path: Path) -> str:
+    if str(target_path) == ":memory:":
+        return ":memory:"
+    return str(target_path.resolve())
+
+
 def _normalize_limit(limit: Any, default: int = 20, max_limit: int = 500) -> int:
     try:
         parsed = int(limit)
@@ -81,14 +87,14 @@ def get_connection() -> sqlite3.Connection:
     target_path = _resolve_db_path()
     if str(target_path) != ":memory:":
         target_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(target_path))
+    conn = sqlite3.connect(str(target_path), timeout=10.0)
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def _ensure_initialized(force: bool = False) -> None:
     target_path = _resolve_db_path()
-    key = str(target_path.resolve()) if str(target_path) != ":memory:" else ":memory:"
+    key = _db_key(target_path)
     if not force and key in _INITIALIZED_DBS:
         if key == ":memory:" or target_path.exists():
             return
@@ -97,42 +103,42 @@ def _ensure_initialized(force: bool = False) -> None:
 
 
 def init_history_db() -> None:
-    with closing(get_connection()) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS check_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                content_type TEXT NOT NULL,
-                input_text TEXT NOT NULL,
-                risk_level TEXT NOT NULL,
-                warning_summary TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_check_history_content_id
-            ON check_history (content_type, id DESC)
-            """
-        )
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_check_history_risk_id
-            ON check_history (risk_level, id DESC)
-            """
-        )
-        conn.commit()
     target_path = _resolve_db_path()
-    key = str(target_path.resolve()) if str(target_path) != ":memory:" else ":memory:"
+    key = _db_key(target_path)
+    with closing(get_connection()) as conn:
+        with conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS check_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    content_type TEXT NOT NULL,
+                    input_text TEXT NOT NULL,
+                    risk_level TEXT NOT NULL,
+                    warning_summary TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_check_history_content_id
+                ON check_history (content_type, id DESC)
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_check_history_risk_id
+                ON check_history (risk_level, id DESC)
+                """
+            )
     _INITIALIZED_DBS.add(key)
 
 
 def save_check_history(
     content_type: str,
-    input_text: str,
-    risk_level: str,
-    warning_summary: str,
+    input_text: Optional[str],
+    risk_level: Optional[str],
+    warning_summary: Optional[str],
     created_at: Optional[str] = None,
 ) -> int:
     _ensure_initialized()
@@ -144,23 +150,34 @@ def save_check_history(
 
     with closing(get_connection()) as conn:
         try:
-            cur = conn.execute(
-                """
-                INSERT INTO check_history (content_type, input_text, risk_level, warning_summary, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (norm_type, clean_input, db_risk, clean_summary, ts),
-            )
+            with conn:
+                cur = conn.execute(
+                    """
+                    INSERT INTO check_history (
+                        content_type,
+                        input_text,
+                        risk_level,
+                        warning_summary,
+                        created_at
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (norm_type, clean_input, db_risk, clean_summary, ts),
+                )
         except sqlite3.OperationalError:
             init_history_db()
-            cur = conn.execute(
-                """
-                INSERT INTO check_history (content_type, input_text, risk_level, warning_summary, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (norm_type, clean_input, db_risk, clean_summary, ts),
-            )
-        conn.commit()
+            with conn:
+                cur = conn.execute(
+                    """
+                    INSERT INTO check_history (
+                        content_type,
+                        input_text,
+                        risk_level,
+                        warning_summary,
+                        created_at
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (norm_type, clean_input, db_risk, clean_summary, ts),
+                )
         return int(cur.lastrowid)
 
 
@@ -198,7 +215,9 @@ def get_check_history(
     if search and str(search).strip():
         escaped = _escape_like(str(search).strip())
         pattern = f"%{escaped}%"
-        conditions.append("(input_text LIKE ? ESCAPE '\\' OR warning_summary LIKE ? ESCAPE '\\')")
+        conditions.append(
+            "(input_text LIKE ? ESCAPE '\\' OR warning_summary LIKE ? ESCAPE '\\')"
+        )
         params.extend([pattern, pattern])
 
     if conditions:
