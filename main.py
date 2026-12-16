@@ -13,6 +13,7 @@ class SafeGuardAnalyzer:
     SEVERITY_ORDER = {"Cao": 3, "Trung bình": 2, "Thấp": 1}
     RISK_SCORES = {"Thấp": 0, "Trung bình": 50, "Cao": 85}
     MAX_INPUT_LENGTH = 50_000
+    LONG_TEXT_REVIEW_THRESHOLD = 260
 
     OFFICIAL_DOMAINS = (
         "vietcombank.com.vn",
@@ -448,6 +449,15 @@ class SafeGuardAnalyzer:
             if p in lowered and not self._is_negated_or_warning_context(lowered, p)
         ]
 
+        covered_high_texts = " ".join(high_hits + list(scam_hits))
+        if resp_type == "contract":
+            covered_high_texts += " " + " ".join(
+                r["keyword"]
+                for r in self.contract_rules
+                if self._has_keyword(lowered, r["keyword"])
+            )
+        med_hits = [m for m in med_hits if m not in covered_high_texts]
+
         for p in scam_hits:
             matched.append(p)
             warnings.append(
@@ -523,7 +533,7 @@ class SafeGuardAnalyzer:
             ):
                 if r not in recs:
                     recs.append(r)
-        elif warnings or len(text) > 180:
+        elif warnings or len(text) > self.LONG_TEXT_REVIEW_THRESHOLD:
             level = "Trung bình"
             if not warnings:
                 warnings.append(
@@ -557,10 +567,19 @@ class SafeGuardAnalyzer:
     ) -> Tuple[int, str, List[Dict[str, Any]]]:
         if not cleaned:
             return 0, "Thấp", []
+
+        dedup_warnings: List[Dict[str, str]] = []
+        seen_keys = set()
+        for w in warnings:
+            key = (w.get("code", ""), w.get("matched_text", ""))
+            if key not in seen_keys:
+                seen_keys.add(key)
+                dedup_warnings.append(w)
+
         breakdown: List[Dict[str, Any]] = []
         pts = 0
-        for w in warnings:
-            w_pts = 20 if w["level"] == "Cao" else 8
+        for w in dedup_warnings:
+            w_pts = 15 if w["level"] == "Cao" else 8
             pts += w_pts
             breakdown.append(
                 {"factor": w["code"], "points": w_pts, "message": w["message"]}
