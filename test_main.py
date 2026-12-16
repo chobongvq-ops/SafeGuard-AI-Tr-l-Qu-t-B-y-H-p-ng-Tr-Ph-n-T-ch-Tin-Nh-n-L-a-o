@@ -1,8 +1,16 @@
 from __future__ import annotations
 
+import os
+import tempfile
 import unittest
 
-from database import to_db_risk, to_vi_risk
+from database import (
+    get_check_history,
+    init_db,
+    save_check_history,
+    to_db_risk,
+    to_vi_risk,
+)
 from main import (
     SafeGuardAnalyzer,
     analyze_content,
@@ -108,6 +116,28 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertEqual(res_puny["risk_level"], "Cao")
         self.assertIn("LINK_PUNYCODE_HOMOGRAPH", {w["code"] for w in res_puny["warnings"]})
 
+    def test_edge_cases_schemeless_link_and_short_incomplete_contract(self) -> None:
+        res_schemeless = analyze_link("www.bit.ly/ma-xac-thuc?ref=test")
+        self.assertEqual(res_schemeless["type"], "link")
+        self.assertEqual(res_schemeless["risk_level"], "Trung bình")
+
+        res_short_contract = analyze_contract_text("Hợp đồng tạm.")
+        self.assertTrue(res_short_contract["success"])
+        self.assertEqual(res_short_contract["content_type"], "contract")
+        self.assertEqual(res_short_contract["risk_level"], "Thấp")
+        self.assertEqual(res_short_contract["risk_score"], 0)
+
+        res_short_msg = analyze_message_text("Ok")
+        self.assertTrue(res_short_msg["success"])
+        self.assertEqual(res_short_msg["risk_level"], "Thấp")
+        self.assertEqual(res_short_msg["risk_score"], 0)
+
+    def test_scoring_consistency_across_similar_inputs(self) -> None:
+        res_a = analyze_message_text("Chuyển khoản ngay để giữ chỗ.")
+        res_b = analyze_message_text("Chuyển khoản ngay để giữ chỗ! Vui lòng làm sớm.")
+        self.assertEqual(res_a["risk_level"], res_b["risk_level"])
+        self.assertEqual(res_a["risk_score"], res_b["risk_score"])
+
     def test_edge_cases_empty_whitespace_and_non_string(self) -> None:
         for bad_input in ("", "   \n\t  ", "\u200b\ufeff", None):
             res = self.analyzer.analyze(bad_input)  # type: ignore[arg-type]
@@ -134,7 +164,7 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         res_punct = analyze_message_text("Xem gấp tại (https://bit.ly/kiem-tra-ngay)!")
         self.assertEqual(res_punct["risk_level"], "Trung bình")
 
-    def test_schema_compatibility_with_app_and_database(self) -> None:
+    def test_schema_and_history_roundtrip_compatibility(self) -> None:
         res = analyze_content(
             "Chuyển khoản gấp 5 triệu để nhận thưởng ngay!", content_type="message"
         )
@@ -161,6 +191,24 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         db_risk = to_db_risk(res["risk_level"])
         self.assertEqual(db_risk, "DANGER")
         self.assertEqual(to_vi_risk(db_risk), res["risk_level"])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = os.path.join(tmpdir, "test_safeguard.db")
+            init_db(db_path)
+            save_check_history(
+                content_type=res["content_type"],
+                content_text=res["input_text"],
+                risk_level=res["risk_level"],
+                risk_score=res["risk_score"],
+                warning_summary=res["warning_summary"],
+                checked_at=res["checked_at"],
+                db_path=db_path,
+            )
+            rows = get_check_history(limit=5, db_path=db_path)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["content_type"], res["content_type"])
+            self.assertEqual(rows[0]["risk_score"], res["risk_score"])
+            self.assertEqual(to_vi_risk(rows[0]["risk_level"]), res["risk_level"])
 
 
 if __name__ == "__main__":
