@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 
@@ -154,7 +155,7 @@ class TestHistoryDatabase(unittest.TestCase):
         self.assertEqual(len(filtered), 1)
         self.assertEqual(filtered[0]["input_text"], "Hợp đồng thuê nhà")
 
-        with sqlite3.connect(str(database.DB_PATH)) as conn:
+        with closing(sqlite3.connect(str(database.DB_PATH))) as conn:
             conn.execute("DROP TABLE check_history")
             conn.commit()
         database._INITIALIZED_DBS.clear()
