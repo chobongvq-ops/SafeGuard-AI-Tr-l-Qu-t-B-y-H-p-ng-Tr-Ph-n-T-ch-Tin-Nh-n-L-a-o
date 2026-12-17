@@ -190,10 +190,8 @@ class SafeGuardAnalyzer:
 
     @classmethod
     def _normalize_input(cls, text: Any) -> Tuple[str, bool]:
-        if text is None:
-            return "", False
         if not isinstance(text, str):
-            text = str(text)
+            return "", False
         sanitized = re.sub(
             r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\ufeff]", "", text
         )
@@ -211,7 +209,7 @@ class SafeGuardAnalyzer:
     def _is_ip_host(host: str) -> bool:
         parts = (host or "").split(":", 1)[0].strip("[]").split(".")
         return len(parts) == 4 and all(
-            p.isdigit() and 0 <= int(p) <= 255 for p in parts
+            p.isascii() and p.isdigit() and len(p) <= 3 and int(p) <= 255 for p in parts
         )
 
     @classmethod
@@ -223,7 +221,10 @@ class SafeGuardAnalyzer:
             return False
         if re.match(r"^(?:https?://|www\.)[^\s]+$", cleaned, re.IGNORECASE):
             return True
-        parsed = urlparse(cleaned if "://" in cleaned else f"http://{cleaned}")
+        try:
+            parsed = urlparse(cleaned if "://" in cleaned else f"http://{cleaned}")
+        except ValueError:
+            return False
         host = (parsed.netloc or "").split("@")[-1].split(":", 1)[0].lower()
         if not host or "." not in host:
             return False
@@ -295,17 +296,21 @@ class SafeGuardAnalyzer:
     ) -> Tuple[str, List[Dict[str, str]], List[str]]:
         cleaned = self._clean_url_token(url_text)
         lowered = cleaned.lower()
-        parsed = urlparse(cleaned if "://" in cleaned else f"http://{cleaned}")
-        netloc = (parsed.netloc or "").lower()
-        host = netloc.split("@")[-1].split(":", 1)[0]
-        path_q = f"{parsed.path or ''}?{parsed.query or ''}".lower()
+        try:
+            parsed = urlparse(cleaned if "://" in cleaned else f"http://{cleaned}")
+            netloc = (parsed.netloc or "").lower()
+            host = parsed.hostname or ""
+            path_q = f"{parsed.path or ''}?{parsed.query or ''}".lower()
+        except ValueError:
+            # A broken URL still deserves a visible warning, even inside a message.
+            host = ""
 
         warnings: List[Dict[str, str]] = []
         recs: List[str] = [
             "Luôn kiểm tra kỹ tên miền và chứng chỉ bảo mật trước khi cung cấp thông tin cá nhân.",
             "Không nhập mật khẩu, mã OTP hoặc thông tin ngân hàng qua đường dẫn không rõ nguồn gốc.",
         ]
-        if not host or "." not in host:
+        if not host or "." not in host or any(ch.isspace() for ch in cleaned):
             warnings.append(
                 self._make_warning(
                     "LINK_INVALID_FORMAT",
@@ -553,7 +558,7 @@ class SafeGuardAnalyzer:
             level = "Thấp"
             warnings = []
             recs = [
-                "Nội dung an toàn; vẫn nên giữ thói quen bảo mật thông tin cá nhân và mã OTP.",
+                "Luôn bảo mật thông tin cá nhân và mã OTP.",
                 "Kiểm tra kỹ thông tin giao dịch và nguồn gửi trước khi xác nhận.",
             ]
         return level, warnings, recs, list(dict.fromkeys(matched))
@@ -599,7 +604,6 @@ class SafeGuardAnalyzer:
     ) -> Dict[str, Any]:
         cleaned, is_truncated = self._normalize_input(text)
         resp_type = self._detect_type(cleaned, content_type, explicit_type=explicit_type)
-        db_type = "contract" if resp_type == "contract" else "message"
         checked_at = datetime.now().isoformat(timespec="seconds")
 
         if not cleaned:
@@ -608,7 +612,7 @@ class SafeGuardAnalyzer:
                 "success": False,
                 "status": "error",
                 "type": resp_type,
-                "content_type": db_type,
+                "content_type": resp_type,
                 "input_text": "",
                 "is_truncated": False,
                 "risk_level": "Thấp",
@@ -625,7 +629,7 @@ class SafeGuardAnalyzer:
                 "matched_keywords": [],
                 "details": {
                     "type": resp_type,
-                    "content_type": db_type,
+                    "content_type": resp_type,
                     "risk_level": "Thấp",
                     "risk_score": 0,
                     "score_breakdown": [],
@@ -656,7 +660,7 @@ class SafeGuardAnalyzer:
             cleaned, resp_type, det_level, warnings
         )
         summary = (
-            "Tin nhắn/nội dung an toàn, chưa phát hiện dấu hiệu lừa đảo hay rủi ro."
+            "Chưa phát hiện dấu hiệu rủi ro trong nội dung đã kiểm tra."
             if level == "Thấp"
             else (
                 warnings[0]["message"]
@@ -669,7 +673,7 @@ class SafeGuardAnalyzer:
             "success": True,
             "status": "ok",
             "type": resp_type,
-            "content_type": db_type,
+            "content_type": resp_type,
             "input_text": cleaned,
             "is_truncated": is_truncated,
             "risk_level": level,
@@ -684,7 +688,7 @@ class SafeGuardAnalyzer:
             "matched_keywords": matched,
             "details": {
                 "type": resp_type,
-                "content_type": db_type,
+                "content_type": resp_type,
                 "risk_level": level,
                 "risk_score": score,
                 "score_breakdown": breakdown,
