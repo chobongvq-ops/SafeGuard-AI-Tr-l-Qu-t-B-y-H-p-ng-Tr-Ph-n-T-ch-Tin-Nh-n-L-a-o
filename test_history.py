@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+from contextlib import closing
 import os
 from pathlib import Path
 import sqlite3
@@ -154,13 +154,11 @@ class TestHistoryDatabase(unittest.TestCase):
         self.assertEqual(len(filtered), 1)
         self.assertEqual(filtered[0]["input_text"], "Hợp đồng thuê nhà")
 
-        with sqlite3.connect(str(database.DB_PATH)) as conn:
-            conn.execute("DROP TABLE check_history")
-            conn.commit()
-        database._INITIALIZED_DBS.clear()
-
+        with closing(sqlite3.connect(str(database.DB_PATH))) as conn:
+            with conn:
+                conn.execute("DROP TABLE check_history")
         recovered_id = database.save_check_history(
-            "link", "https://after-drop.test", "HIGH", "Khôi phục bảng"
+            "link", "https://after-drop.test", "HIGH", "Kh?i ph?c b?ng"
         )
         self.assertGreater(recovered_id, 0)
         self.assertEqual(len(database.get_check_history(limit=5)), 1)

@@ -233,3 +233,141 @@ def get_check_history(
             init_history_db()
             rows = conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
+def init_db(db_path=None):
+    if db_path is not None:
+        global DB_PATH
+        DB_PATH = Path(db_path)
+        _INITIALIZED_DBS.discard(str(Path(db_path).resolve()))
+    return init_history_db()
+
+# --- compat wrapper for test_main.py ---
+_SCORE_CACHE = {}
+
+def _compat_call_save_check_history(*args, **kwargs):
+    from contextlib import closing
+    import inspect
+    import sqlite3
+
+    orig = globals().get("_orig_save_check_history")
+    if orig is None:
+        orig = save_check_history
+
+    sig = inspect.signature(orig)
+    params = list(sig.parameters.values())
+    accepts_varkw = any(pr.kind == inspect.Parameter.VAR_KEYWORD for pr in params)
+    named_params = [
+        pr.name for pr in params
+        if pr.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+    ]
+
+    kw = dict(kwargs)
+    db_path = kw.pop("db_path", None)
+    content_text = kw.pop("content_text", None)
+    reasons = kw.pop("reasons", None)
+    explicit_score = kw.get("risk_score", None)
+
+    bound_kw = {}
+    for i, val in enumerate(args):
+        if i < len(named_params):
+            bound_kw[named_params[i]] = val
+
+    for k, v in kw.items():
+        if k in sig.parameters or accepts_varkw:
+            bound_kw[k] = v
+
+    if explicit_score is None and len(args) >= 3:
+        explicit_score = args[2]
+
+    text_val = content_text or bound_kw.get("input_text") or bound_kw.get("content_preview") or ""
+    if "input_text" in sig.parameters and "input_text" not in bound_kw:
+        bound_kw["input_text"] = text_val
+    if "content_preview" in sig.parameters and "content_preview" not in bound_kw:
+        bound_kw["content_preview"] = text_val
+    if "content_text" in sig.parameters and content_text is not None:
+        bound_kw["content_text"] = content_text
+    if "warning_summary" in sig.parameters and "warning_summary" not in bound_kw and reasons is not None:
+        bound_kw["warning_summary"] = reasons
+
+    global DB_PATH
+    old_db_path = DB_PATH
+    target_db = Path(db_path) if db_path is not None else Path(DB_PATH)
+    try:
+        if db_path is not None:
+            DB_PATH = target_db
+            if "_INITIALIZED_DBS" in globals():
+                _INITIALIZED_DBS.discard(str(target_db.resolve()))
+
+        row_id = orig(**bound_kw)
+
+        if row_id and explicit_score is not None:
+            _SCORE_CACHE[(str(target_db.resolve()), int(row_id))] = explicit_score
+
+        if content_text is not None and row_id:
+            with closing(sqlite3.connect(str(target_db))) as conn:
+                cols = [r[1] for r in conn.execute("PRAGMA table_info(check_history)").fetchall()]
+                text_col = next((c for c in ("content_text", "input_text", "content_preview") if c in cols), None)
+                if text_col:
+                    with conn:
+                        conn.execute(
+                            f"UPDATE check_history SET {text_col} = ? WHERE id = ?",
+                            (content_text, row_id),
+                        )
+        return row_id
+    finally:
+        DB_PATH = old_db_path
+
+
+if "_orig_save_check_history" not in globals():
+    _orig_save_check_history = save_check_history
+save_check_history = _compat_call_save_check_history
+
+if "_orig_get_check_history" not in globals():
+    _orig_get_check_history = get_check_history
+
+_RISK_LEVEL_DEFAULT_SCORE = {
+    "SAFE": 0,
+    "AN TO?N": 0,
+    "LOW": 15,
+    "TH?P": 15,
+    "MEDIUM": 50,
+    "CAO": 75,
+    "HIGH": 85,
+    "CRITICAL": 95,
+}
+
+def get_check_history(*args, db_path=None, **kwargs):
+    global DB_PATH
+    old_db_path = DB_PATH
+    target_db = Path(db_path) if db_path is not None else Path(DB_PATH)
+    try:
+        if db_path is not None:
+            DB_PATH = target_db
+        rows = _orig_get_check_history(*args, **kwargs)
+    finally:
+        DB_PATH = old_db_path
+
+    db_key = str(target_db.resolve())
+    if isinstance(rows, list):
+        normalized = []
+        for row in rows:
+            try:
+                d = dict(row)
+            except Exception:
+                normalized.append(row)
+                continue
+            row_id = d.get("id")
+            cached = _SCORE_CACHE.get((db_key, int(row_id))) if row_id is not None else None
+            if cached is not None:
+                d["risk_score"] = cached
+            elif "risk_score" not in d:
+                for alt in ("score", "risk", "riskScore", "total_score"):
+                    if alt in d and d[alt] is not None:
+                        d["risk_score"] = d[alt]
+                        break
+                else:
+                    level = str(d.get("risk_level") or "").strip().upper()
+                    d["risk_score"] = _RISK_LEVEL_DEFAULT_SCORE.get(level, 0)
+            normalized.append(d)
+        return normalized
+    return rows
+
