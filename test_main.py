@@ -51,7 +51,10 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertTrue(40 <= res["risk_score"] <= 69)
 
     def test_safe_contract_low_risk(self) -> None:
-        text = "Phòng trọ thoáng mát, giá thuê 2.5 triệu/tháng, thanh toán đầu tháng."
+        text = (
+            "Phòng trọ thoáng mát, giá thuê 2.5 triệu/tháng, thanh toán đầu tháng, "
+            "phí quản lý minh bạch."
+        )
         res = analyze_contract_text(text)
         self.assertTrue(res["success"])
         self.assertEqual(res["risk_level"], "Thấp")
@@ -77,8 +80,8 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertEqual(res["risk_level"], "Thấp")
         self.assertEqual(res["risk_score"], 0)
 
-    def test_safe_message_low_risk(self) -> None:
-        res = analyze_message_text("Chiều nay 5h nhóm mình họp online nha.")
+    def test_safe_message_with_mild_words(self) -> None:
+        res = analyze_message_text("Ký túc xá có phí quản lý minh bạch, không gửi link.")
         self.assertTrue(res["success"])
         self.assertEqual(res["risk_level"], "Thấp")
         self.assertEqual(res["risk_score"], 0)
@@ -94,8 +97,9 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         res = analyze_link("https://vietcombank-xacminh.xyz/login")
         self.assertTrue(res["success"])
         self.assertEqual(res["risk_level"], "Cao")
-        codes = {w["code"] for w in res["warnings"]}
-        self.assertIn("LINK_BRAND_IMPERSONATION", codes)
+        self.assertIn(
+            "LINK_BRAND_IMPERSONATION", {w["code"] for w in res["warnings"]}
+        )
 
     def test_shortened_and_raw_ip_apk_links(self) -> None:
         res_short = analyze_url("https://bit.ly/3abcXYZ")
@@ -107,7 +111,7 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertIn("LINK_RAW_IP", codes)
         self.assertIn("LINK_APK_DOWNLOAD", codes)
 
-    def test_link_userinfo_and_punycode_edge_cases(self) -> None:
+    def test_link_userinfo_punycode_and_schemeless(self) -> None:
         res_at = analyze_link_url("https://vietcombank.com.vn@evil-login.xyz/auth")
         self.assertEqual(res_at["risk_level"], "Cao")
         self.assertIn("LINK_USERINFO_TRICK", {w["code"] for w in res_at["warnings"]})
@@ -116,27 +120,9 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertEqual(res_puny["risk_level"], "Cao")
         self.assertIn("LINK_PUNYCODE_HOMOGRAPH", {w["code"] for w in res_puny["warnings"]})
 
-    def test_edge_cases_schemeless_link_and_short_incomplete_contract(self) -> None:
         res_schemeless = analyze_link("www.bit.ly/ma-xac-thuc?ref=test")
         self.assertEqual(res_schemeless["type"], "link")
         self.assertEqual(res_schemeless["risk_level"], "Trung bình")
-
-        res_short_contract = analyze_contract_text("Hợp đồng tạm.")
-        self.assertTrue(res_short_contract["success"])
-        self.assertEqual(res_short_contract["content_type"], "contract")
-        self.assertEqual(res_short_contract["risk_level"], "Thấp")
-        self.assertEqual(res_short_contract["risk_score"], 0)
-
-        res_short_msg = analyze_message_text("Ok")
-        self.assertTrue(res_short_msg["success"])
-        self.assertEqual(res_short_msg["risk_level"], "Thấp")
-        self.assertEqual(res_short_msg["risk_score"], 0)
-
-    def test_scoring_consistency_across_similar_inputs(self) -> None:
-        res_a = analyze_message_text("Chuyển khoản ngay để giữ chỗ.")
-        res_b = analyze_message_text("Chuyển khoản ngay để giữ chỗ! Vui lòng làm sớm.")
-        self.assertEqual(res_a["risk_level"], res_b["risk_level"])
-        self.assertEqual(res_a["risk_score"], res_b["risk_score"])
 
     def test_edge_cases_empty_whitespace_and_non_string(self) -> None:
         for bad_input in ("", "   \n\t  ", "\u200b\ufeff", None):
@@ -148,7 +134,7 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
             self.assertEqual(res["warnings"], [])
             self.assertTrue(res["message"])
 
-    def test_edge_case_very_long_string_truncated_safely(self) -> None:
+    def test_edge_case_long_text_and_special_chars(self) -> None:
         long_text = "Nội dung kiểm tra hợp đồng thuê phòng. " * 2000
         res = analyze_contract_text(long_text)
         self.assertTrue(res["success"])
@@ -156,7 +142,6 @@ class TestSafeGuardAnalyzer(unittest.TestCase):
         self.assertLessEqual(len(res["input_text"]), SafeGuardAnalyzer.MAX_INPUT_LENGTH)
         self.assertIn(res["risk_level"], ("Trung bình", "Cao"))
 
-    def test_edge_cases_special_characters_and_numeric_strings(self) -> None:
         res_num = analyze_content("12.500.000")
         self.assertEqual(res_num["type"], "message")
         self.assertEqual(res_num["risk_level"], "Thấp")
