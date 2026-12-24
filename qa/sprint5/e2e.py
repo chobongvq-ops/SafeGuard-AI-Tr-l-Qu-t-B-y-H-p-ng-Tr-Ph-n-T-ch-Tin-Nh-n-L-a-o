@@ -4,7 +4,7 @@ from runtime import HERE, url, out, version, shutdown, db
 import samples
 
 rows = []
-cases = ["form", "safe", "message"]
+cases = ["form", "safe", "message", "link"]
 
 
 def check(condition, reason):
@@ -24,7 +24,7 @@ def test(kind):
         layout()
         return "Form sẵn sàng"
     contract = False
-    text = {"safe": samples.SAFE, "message": samples.URGENT}[kind]
+    text = {"safe": samples.SAFE, "message": samples.URGENT, "link": samples.LINK}[kind]
     field.fill(text)
     content = field.input_value()
     layout()
@@ -47,7 +47,7 @@ def test(kind):
     )
     layout()
     page.locator("#resultCard").screenshot(path=out / f"{width}-{kind}.png")
-    if kind in ("message",) and not data.get("warnings"):
+    if kind in ("message", "link") and not data.get("warnings"):
         raise AssertionError("Không có cảnh báo trên mẫu rủi ro: " + badge)
     if kind == "safe":
         check(data["risk_level"] == "Thấp", "Mẫu thông thường bị cảnh báo quá mức")
