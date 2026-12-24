@@ -1,0 +1,31 @@
+﻿Commit,Rộng (px),Ca,Kết quả,Chi tiết
+5f9f6bc,390,message,PASS,Cao (Điểm rủi ro: 75/100) | 48 ký tự
+5f9f6bc,390,link,PASS,Thấp (Điểm rủi ro: 25/100) | 19 ký tự
+5f9f6bc,390,contract,PASS,Trung bình (Điểm rủi ro: 55/100) | 66 ký tự
+5f9f6bc,390,safe,PASS,Thấp (Điểm rủi ro: 10/100) | 31 ký tự
+5f9f6bc,390,empty,PASS,"Báo lỗi, không ghi dữ liệu"
+5f9f6bc,390,tabs,PASS,Cao (Điểm rủi ro: 75/100) | 48 ký tự
+5f9f6bc,390,long,PASS,Thấp (Điểm rủi ro: 10/100) | 20000 ký tự
+5f9f6bc,390,txt,PASS,Trung bình (Điểm rủi ro: 55/100) | 47 ký tự
+5f9f6bc,390,md,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,390,pdf,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,390,docx,PASS,Trung bình (Điểm rủi ro: 55/100) | 47 ký tự
+5f9f6bc,390,png,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,390,jpg,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,390,jpeg,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,390,webp,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,1366,message,PASS,Cao (Điểm rủi ro: 75/100) | 48 ký tự
+5f9f6bc,1366,link,PASS,Thấp (Điểm rủi ro: 25/100) | 19 ký tự
+5f9f6bc,1366,contract,PASS,Trung bình (Điểm rủi ro: 55/100) | 66 ký tự
+5f9f6bc,1366,safe,PASS,Thấp (Điểm rủi ro: 10/100) | 31 ký tự
+5f9f6bc,1366,empty,PASS,"Báo lỗi, không ghi dữ liệu"
+5f9f6bc,1366,tabs,PASS,Cao (Điểm rủi ro: 75/100) | 48 ký tự
+5f9f6bc,1366,long,PASS,Thấp (Điểm rủi ro: 10/100) | 20000 ký tự
+5f9f6bc,1366,txt,PASS,Trung bình (Điểm rủi ro: 55/100) | 47 ký tự
+5f9f6bc,1366,md,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,1366,pdf,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,1366,docx,PASS,Trung bình (Điểm rủi ro: 55/100) | 47 ký tự
+5f9f6bc,1366,png,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,1366,jpg,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,1366,jpeg,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
+5f9f6bc,1366,webp,PASS,Cao (Điểm rủi ro: 75/100) | 12 ký tự
