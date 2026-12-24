@@ -1,6 +1,10 @@
-# Thư viện nền tảng cho giai đoạn khởi tạo (Sprint 0)
+# Core runtime dependencies
 Flask==3.0.3
+Pillow==11.0.0
+pytesseract==0.3.13
+pypdf==5.1.0
+python-docx==1.1.2
 
-# Các thư viện sẽ bổ sung ở các sprint sau khi mở rộng tính năng:
+# Optional dependencies for future expansion:
 # requests
 # python-dotenv

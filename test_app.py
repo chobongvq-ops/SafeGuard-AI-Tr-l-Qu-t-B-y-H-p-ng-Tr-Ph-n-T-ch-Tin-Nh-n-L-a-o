@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 from pathlib import Path
@@ -68,9 +69,6 @@ class TestAppIntegration(unittest.TestCase):
         self.assertIn("items", data)
         self.assertGreaterEqual(len(data["items"]), 2)
 
-
-if __name__ == "__main__":
-    unittest.main()
     def test_invalid_and_empty_payloads(self) -> None:
         invalid_cases = [
             ("/check-message", {}),
@@ -106,3 +104,30 @@ if __name__ == "__main__":
             resp = self.client.get(f"/history{query}")
             self.assertIn(resp.status_code, (200, 400))
             self.assertNotEqual(resp.status_code, 500)
+
+    def test_extract_text_file(self) -> None:
+        resp = self.client.post(
+            "/api/extract-file",
+            data={
+                "file": (
+                    io.BytesIO("Nội dung từ file".encode("utf-8")),
+                    "message.txt",
+                )
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["text"], "Nội dung từ file")
+
+    def test_malformed_pdf_returns_400(self) -> None:
+        resp = self.client.post(
+            "/api/extract-file",
+            data={"file": (io.BytesIO(b"not a pdf"), "broken.pdf")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(resp.get_json()["success"])
+
+
+if __name__ == "__main__":
+    unittest.main()
