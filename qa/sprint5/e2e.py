@@ -22,6 +22,15 @@ cases = [
     "long",
     "tabs",
 ]
+import sqlite3
+from contextlib import closing
+
+
+def history():
+    with closing(sqlite3.connect(db)) as conn:
+        return conn.execute(
+            "select id,input_text from check_history order by id desc"
+        ).fetchall()
 
 
 def check(condition, reason):
@@ -44,15 +53,14 @@ def test(kind):
         expect(btn).to_be_visible()
         layout()
         return "Form sẵn sàng"
+    before = history()
     if kind == "empty":
         field.fill("    ")
         btn.click()
         expect(page.locator("#errorBox")).to_be_visible()
-        with page.expect_response("**/history?limit=15") as fresh:
-            page.locator('button[onclick*="loadHistory"]').click()
-        check(fresh.value.ok, "Lỗi khi tải lịch sử")
+        check(history() == before, "Đã lưu nội dung rỗng")
         layout()
-        return "Báo lỗi"
+        return "Báo lỗi, không ghi dữ liệu"
     if kind == "tabs":
         for i in range(20):
             page.locator(
@@ -111,8 +119,27 @@ def test(kind):
         warnings.strip() and page.locator("#recommendationsList").inner_text().strip(),
         "Thiếu cảnh báo hoặc gợi ý",
     )
+    saved = history()
+    check(
+        len(saved) == len(before) + 1 and saved[0][1][:40] == content[:40],
+        "Lịch sử không khớp",
+    )
+    row = hist.value.json()["items"][0]
+    check(
+        row["id"] == saved[0][0] and row["risk_score"] == data["risk_score"],
+        "Sai điểm lịch sử",
+    )
     layout()
     page.locator("#resultCard").screenshot(path=out / f"{width}-{kind}.png")
+    with page.expect_response("**/history?limit=15") as refreshed:
+        page.locator('button[onclick*="loadHistory"]').click()
+    check(refreshed.value.json()["items"][0]["id"] == saved[0][0], "Làm mới sai")
+    for reload in (False, True):
+        if reload:
+            page.reload()
+        expect(page.locator(".history-input").first).to_contain_text(content[:35])
+        layout()
+    check(history() == saved, "Lịch sử bị ghi trùng")
     if kind in ("message", "link", "contract") and not data.get("warnings"):
         raise AssertionError("Không có cảnh báo trên mẫu rủi ro: " + badge)
     if kind == "safe":
