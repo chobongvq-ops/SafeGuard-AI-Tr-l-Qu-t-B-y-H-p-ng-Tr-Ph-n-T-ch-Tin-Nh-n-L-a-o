@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Tuple
+import io
+import os
+from pathlib import Path
+import shutil
+from typing import Any, Dict, List
 
 from flask import Flask, jsonify, render_template, request
 
@@ -8,264 +12,373 @@ from database import (
     get_check_history,
     init_history_db,
     save_check_history,
-    to_db_risk,
     to_vi_risk,
 )
-from main import SafeGuardAnalyzer
 
-app = Flask(__name__)
-analyzer = SafeGuardAnalyzer()
+try:
+    from PIL import Image
+    import pytesseract
+except Exception:  # pragma: no cover
+    Image = None
+    pytesseract = None
+
+try:
+    from pypdf import PdfReader
+except Exception:  # pragma: no cover
+    PdfReader = None
+
+try:
+    import docx as _docx
+except Exception:  # pragma: no cover
+    _docx = None
+
+try:
+    from main import SafeGuardAnalyzer
+except Exception:  # pragma: no cover
+    SafeGuardAnalyzer = None
+
+BASE_DIR = Path(__file__).resolve().parent
+
+ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+ALLOWED_DOC_EXTS = {".txt", ".md", ".pdf", ".docx"}
+MAX_FILE_BYTES = 8 * 1024 * 1024
+
+app = Flask(
+    __name__,
+    template_folder=str(BASE_DIR / "templates"),
+)
+app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_BYTES + 1024 * 1024
+
+analyzer = SafeGuardAnalyzer() if SafeGuardAnalyzer is not None else None
 
 
-def normalize_content_type(content_type: Optional[str]) -> str:
-    if not content_type:
-        return "message"
-    cleaned = str(content_type).strip().lower()
-    mapping = {
-        "hop_dong": "contract",
-        "hợp đồng": "contract",
-        "contract": "contract",
-        "tin_nhan": "message",
-        "tin nhắn": "message",
-        "message": "message",
-        "url": "link",
-        "link": "link",
-    }
-    return mapping.get(cleaned, cleaned)
+def _resolve_tesseract_cmd() -> str:
+    configured = os.environ.get("TESSERACT_CMD", "").strip()
+    candidates = (
+        configured,
+        shutil.which("tesseract") or "",
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+    )
+
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return ""
 
 
-def _extract_payload(
-    keys: Tuple[str, ...],
-) -> Tuple[str, Optional[str], Optional[str]]:
-    data: Dict[str, Any] = {}
-    content_type_header = (request.content_type or "").lower()
-    is_json_req = request.is_json or ("application/json" in content_type_header)
-
-    if is_json_req:
-        raw_body = request.get_data(as_text=True)
-        if not raw_body or not raw_body.strip():
-            return "", "Vui lòng nhập nội dung cần kiểm tra.", None
-        json_body = request.get_json(silent=True)
-        if not isinstance(json_body, dict):
-            return "", "Định dạng dữ liệu gửi lên không hợp lệ.", None
-        data.update(json_body)
-
-    if request.form:
-        for k, v in request.form.items():
-            data.setdefault(k, v)
-    if request.args:
-        for k, v in request.args.items():
-            data.setdefault(k, v)
-
-    explicit_type: Optional[str] = None
-    for t_key in ("type", "input_type", "check_type"):
-        if t_key in data and isinstance(data[t_key], str) and data[t_key].strip():
-            explicit_type = data[t_key].strip().lower()
-            break
+def _extract_text(payload: Any, keys: tuple[str, ...]) -> str:
+    if not isinstance(payload, dict):
+        return ""
 
     for key in keys:
-        if key in data and data[key] is not None:
-            val = data[key]
-            if not isinstance(val, str):
-                return "", f"Trường '{key}' phải là chuỗi ký tự hợp lệ.", None
-            cleaned = val.strip()
-            if not cleaned:
-                continue
-            inferred = explicit_type or ("link" if key in ("url", "link") else None)
-            return cleaned, None, inferred
+        value = payload.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            return ""
+        if value.strip():
+            return value.strip()
 
-    for v in data.values():
-        if isinstance(v, str) and v.strip():
-            return v.strip(), None, explicit_type
-
-    return "", "Vui lòng nhập nội dung cần kiểm tra.", None
+    return ""
 
 
-def analyze_content(
-    text: str,
-    mode: str = "message",
-    response_type: Optional[str] = None,
-) -> Dict[str, Any]:
-    cleaned_text = str(text or "").strip()
-    if not cleaned_text:
-        return {
-            "success": False,
-            "status": "error",
-            "risk_level": "Thấp",
-            "risk_score": 0,
-            "warning_summary": "Vui lòng nhập nội dung cần kiểm tra.",
-            "summary": "Vui lòng nhập nội dung cần kiểm tra.",
-            "message": "Vui lòng nhập nội dung cần kiểm tra.",
-            "warnings": [],
-            "warning_count": 0,
-            "recommendations": [],
-        }
-
-    result = analyzer.analyze(
-        text=cleaned_text,
-        content_type=mode,
-        explicit_type=response_type,
+def save_history(
+    content_type: str,
+    input_text: str,
+    risk_level: str,
+    risk_score: int,
+    warning_summary: str,
+) -> None:
+    save_check_history(
+        content_type=content_type,
+        input_text=input_text,
+        risk_level=risk_level,
+        risk_score=risk_score,
+        warning_summary=warning_summary,
     )
-    vi_risk = to_vi_risk(result.get("risk_level"))
-    warnings = list(result.get("warnings") or [])
-    recommendations = list(result.get("recommendations") or [])
-    result["risk_level"] = vi_risk
-    result["warnings"] = warnings
-    result["warning_count"] = len(warnings)
-    result["recommendations"] = recommendations
-
-    raw_type = result.get("type") or result.get("content_type") or mode
-    db_type = normalize_content_type(raw_type)
-    if db_type == "link":
-        db_type = "message"
-    try:
-        record_id = save_check_history(
-            content_type=db_type,
-            input_text=cleaned_text,
-            risk_level=to_db_risk(vi_risk),
-            warning_summary=result["warning_summary"],
-            created_at=result["checked_at"],
-        )
-        result["id"] = record_id
-    except Exception:
-        pass
-
-    return result
 
 
-@app.route("/", methods=["GET"], endpoint="index")
+def fetch_history(limit: int = 15) -> List[Dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 100))
+    items = get_check_history(limit=safe_limit)
+    for item in items:
+        item["risk_level"] = to_vi_risk(item.get("risk_level"))
+    return items
+
+
+def _fallback_analyze(content_type: str, text: str) -> Dict[str, Any]:
+    lower = text.lower()
+    warnings: List[str] = []
+    recommendations: List[str] = []
+    score = 10
+
+    if content_type == "contract":
+        if any(k in lower for k in ["không hoàn lại", "mất cọc", "bồi thường", "đơn phương"]):
+            warnings.append("Điều khoản đặt cọc hoặc phạt hủy hợp đồng có dấu hiệu bất lợi.")
+            score += 45
+        if any(k in lower for k in ["tự động gia hạn", "phát sinh chi phí", "miễn trừ trách nhiệm"]):
+            warnings.append("Có điều khoản ràng buộc trách nhiệm hoặc chi phí chưa rõ ràng.")
+            score += 30
+    else:
+        if any(k in lower for k in ["otp", "mật khẩu", "khóa tài khoản", "chuyển tiền gấp", "apk"]):
+            warnings.append("Nội dung mang yếu tố khẩn cấp, yêu cầu thông tin nhạy cảm hoặc file cài đặt.")
+            score += 65
+        if "http://" in lower or "https://" in lower:
+            warnings.append("Có đường dẫn liên kết, cần đối chiếu tên miền chính thức trước khi mở.")
+            score += 15
+
+    score = min(score, 100)
+    if score >= 65:
+        level = "Cao"
+        summary = "Phát hiện nhiều dấu hiệu rủi ro cao, không nên thao tác ngay."
+    elif score >= 35:
+        level = "Trung bình"
+        summary = "Có một số yếu tố cần rà soát kỹ trước khi xác nhận."
+    else:
+        level = "Thấp"
+        summary = "Chưa ghi nhận dấu hiệu bất thường nổi bật trong nội dung kiểm tra."
+
+    if not warnings:
+        recommendations.append("Vẫn nên xác minh nguồn gửi qua kênh chính thức.")
+    else:
+        recommendations.append("Không cung cấp OTP, mật khẩu hoặc đặt cọc khi chưa xác thực.")
+        recommendations.append("Yêu cầu chỉnh sửa hoặc làm rõ điều khoản bằng văn bản.")
+
+    return {
+        "success": True,
+        "risk_level": level,
+        "risk_score": score,
+        "warning_summary": summary,
+        "warnings": warnings,
+        "recommendations": recommendations,
+    }
+
+
+def _run_analysis(content_type: str, text: str) -> Dict[str, Any]:
+    if analyzer is not None:
+        try:
+            if content_type == "contract" and hasattr(analyzer, "analyze_contract"):
+                raw = analyzer.analyze_contract(text)
+            elif hasattr(analyzer, "analyze_message"):
+                raw = analyzer.analyze_message(text)
+            else:
+                raw = _fallback_analyze(content_type, text)
+
+            if isinstance(raw, dict):
+                warnings = raw.get("warnings") or []
+                recs = raw.get("recommendations") or []
+                score = int(raw.get("risk_score", 0))
+                level = str(raw.get("risk_level") or "Thấp")
+                summary = str(raw.get("warning_summary") or raw.get("summary") or "")
+                return {
+                    "success": True,
+                    "risk_level": level,
+                    "risk_score": score,
+                    "warning_summary": summary,
+                    "warnings": warnings,
+                    "recommendations": recs,
+                }
+        except Exception:
+            pass
+    return _fallback_analyze(content_type, text)
+
+
+@app.route("/", methods=["GET"])
 def index():
-    try:
-        history_items = get_check_history(limit=20)
-    except Exception:
-        history_items = []
-    return render_template("index.html", history=history_items)
+    history = fetch_history(limit=10)
+    return render_template("index.html", history=history)
 
 
-@app.route("/check-contract", methods=["GET", "POST"], endpoint="check_contract")
-@app.route("/api/check-contract", methods=["GET", "POST"], endpoint="api_check_contract")
-def check_contract_endpoint():
-    if request.method == "GET":
-        try:
-            history_items = get_check_history(limit=20)
-        except Exception:
-            history_items = []
-        return render_template("index.html", history=history_items)
-
-    content, err, inferred_type = _extract_payload(
-        ("contract_text", "content", "text", "input_text")
-    )
-    if err or not content:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": err or "Vui lòng nhập nội dung hợp đồng cần kiểm tra.",
-                }
-            ),
-            400,
-        )
-
-    result = analyze_content(
-        content, mode="contract", response_type=inferred_type or "contract"
-    )
-    return jsonify(result), 200
-
-
-@app.route("/check-message", methods=["GET", "POST"], endpoint="check_message")
-@app.route("/api/check-message", methods=["GET", "POST"], endpoint="api_check_message")
-def check_message_endpoint():
-    if request.method == "GET":
-        try:
-            history_items = get_check_history(limit=20)
-        except Exception:
-            history_items = []
-        return render_template("index.html", history=history_items)
-
-    content, err, inferred_type = _extract_payload(
-        ("content", "message", "url", "link", "text", "input_text")
-    )
-    if err or not content:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": err
-                    or "Vui lòng nhập nội dung tin nhắn hoặc đường dẫn cần kiểm tra.",
-                }
-            ),
-            400,
-        )
-
-    result = analyze_content(content, mode="message", response_type=inferred_type)
-    return jsonify(result), 200
-
-
-@app.route("/history", methods=["GET"], endpoint="history")
-@app.route("/api/history", methods=["GET"], endpoint="api_history")
+@app.route("/history", methods=["GET"])
 def history_endpoint():
-    limit_raw = request.args.get("limit", "20")
-    try:
-        limit = max(1, min(int(limit_raw), 200))
-    except ValueError:
-        limit = 20
-
-    content_type = request.args.get("content_type") or None
-    try:
-        items = get_check_history(limit=limit, content_type=content_type)
-    except Exception:
-        items = []
+    limit = request.args.get("limit", default=15, type=int)
+    items = fetch_history(limit=limit)
     return jsonify({"success": True, "items": items, "history": items}), 200
 
 
-@app.errorhandler(ValueError)
-def handle_value_error(exc):
-    return (
-        jsonify(
-            {
-                "success": False,
-                "message": "Dữ liệu đầu vào không hợp lệ hoặc bị trống.",
-            }
-        ),
-        400,
+@app.route("/analyze", methods=["POST"])
+def analyze_endpoint():
+    payload = request.get_json(silent=True)
+    text = _extract_text(
+        payload,
+        ("content", "text", "contract_text", "message"),
     )
+    if not text:
+        return jsonify({"success": False, "message": "Vui lòng nhập nội dung cần kiểm tra."}), 400
 
-
-@app.errorhandler(404)
-@app.errorhandler(405)
-def handle_unmatched_or_empty_input(exc):
-    if request.method == "GET" and not request.args and not request.is_json:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": "Vui lòng nhập nội dung cần kiểm tra.",
-                }
-            ),
-            400,
-        )
-
-    mode = "contract" if "contract" in (request.path or "").lower() else "message"
-    content, err, inferred_type = _extract_payload(
-        ("contract_text", "content", "message", "url", "link", "text", "input_text")
+    lower = text.lower()
+    content_type = (
+        "contract"
+        if any(k in lower for k in ["hợp đồng", "đặt cọc", "bên thuê", "bên cho thuê", "điều khoản"])
+        else "message"
     )
-    if err or not content:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": err or "Vui lòng nhập nội dung cần kiểm tra.",
-                }
-            ),
-            400,
-        )
-    result = analyze_content(content, mode=mode, response_type=inferred_type)
+    result = _run_analysis(content_type, text)
+    save_history(
+        content_type=content_type,
+        input_text=text[:300],
+        risk_level=result["risk_level"],
+        risk_score=result["risk_score"],
+        warning_summary=result["warning_summary"],
+    )
     return jsonify(result), 200
 
 
-if __name__ == "__main__":
+@app.route("/check-message", methods=["POST"])
+def check_message_endpoint():
+    payload = request.get_json(silent=True)
+    text = _extract_text(payload, ("content", "message"))
+    if not text:
+        return jsonify({"success": False, "message": "Vui lòng nhập nội dung tin nhắn hoặc link."}), 400
+
+    result = _run_analysis("message", text)
+    save_history(
+        content_type="message",
+        input_text=text[:300],
+        risk_level=result["risk_level"],
+        risk_score=result["risk_score"],
+        warning_summary=result["warning_summary"],
+    )
+    return jsonify(result), 200
+
+
+@app.route("/check-contract", methods=["POST"])
+def check_contract_endpoint():
+    payload = request.get_json(silent=True)
+    text = _extract_text(payload, ("contract_text", "content"))
+    if not text:
+        return jsonify({"success": False, "message": "Vui lòng nhập nội dung hợp đồng."}), 400
+
+    result = _run_analysis("contract", text)
+    save_history(
+        content_type="contract",
+        input_text=text[:300],
+        risk_level=result["risk_level"],
+        risk_score=result["risk_score"],
+        warning_summary=result["warning_summary"],
+    )
+    return jsonify(result), 200
+
+
+@app.route("/api/extract-file", methods=["POST"], endpoint="api_extract_file")
+def extract_file_endpoint():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"success": False, "message": "Vui lòng chọn tệp."}), 400
+
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_DOC_EXTS:
+        return jsonify({"success": False, "message": "Chỉ hỗ trợ TXT, MD, PDF, DOCX."}), 400
+
+    raw = file.read()
+    if not raw or len(raw) > MAX_FILE_BYTES:
+        return jsonify({"success": False, "message": "Tệp rỗng hoặc vượt quá 8MB."}), 400
+
+    if ext in {".txt", ".md"}:
+        text = raw.decode("utf-8", errors="replace").strip()
+    else:
+        try:
+            if ext == ".pdf":
+                if PdfReader is None:
+                    return (
+                        jsonify(
+                            {
+                                "success": False,
+                                "message": "Máy chủ chưa cài pypdf để đọc PDF.",
+                            }
+                        ),
+                        501,
+                    )
+                reader = PdfReader(io.BytesIO(raw))
+                text = "\n".join(
+                    (page.extract_text() or "") for page in reader.pages
+                ).strip()
+            else:
+                if _docx is None:
+                    return (
+                        jsonify(
+                            {
+                                "success": False,
+                                "message": "Máy chủ chưa cài python-docx để đọc DOCX.",
+                            }
+                        ),
+                        501,
+                    )
+                doc = _docx.Document(io.BytesIO(raw))
+                text = "\n".join(
+                    p.text for p in doc.paragraphs if p.text.strip()
+                ).strip()
+        except Exception:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "Không đọc được nội dung từ tệp. Hãy kiểm tra tệp hoặc thử tệp khác.",
+                    }
+                ),
+                400,
+            )
+
+    if not text:
+        return jsonify({"success": False, "message": "Không trích xuất được chữ từ tệp."}), 422
+
+    return jsonify({"success": True, "text": text}), 200
+
+
+@app.route("/api/ocr", methods=["POST"], endpoint="api_ocr")
+def ocr_image_endpoint():
+    if Image is None or pytesseract is None:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Máy chủ chưa cài Pillow / pytesseract để đọc ảnh.",
+                }
+            ),
+            501,
+        )
+
+    tesseract_cmd = _resolve_tesseract_cmd()
+    if tesseract_cmd:
+        pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
+
+    file = request.files.get("file") or request.files.get("image")
+    if not file or not file.filename:
+        return jsonify({"success": False, "message": "Vui lòng chọn ảnh."}), 400
+
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        return jsonify({"success": False, "message": "Chỉ hỗ trợ PNG, JPG, JPEG, WEBP."}), 400
+
+    raw = file.read()
+    if not raw or len(raw) > MAX_FILE_BYTES:
+        return jsonify({"success": False, "message": "Ảnh rỗng hoặc vượt quá 8MB."}), 400
+
     try:
-        init_history_db()
-    except Exception:
-        pass
+        image = Image.open(io.BytesIO(raw)).convert("RGB")
+        try:
+            text = pytesseract.image_to_string(image, lang="vie+eng").strip()
+        except Exception:
+            text = pytesseract.image_to_string(image, lang="eng").strip()
+    except Exception as exc:
+        if "TesseractNotFound" in exc.__class__.__name__:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "Chưa cài Tesseract OCR trên máy. Hãy dán văn bản trực tiếp.",
+                    }
+                ),
+                501,
+            )
+        return jsonify({"success": False, "message": f"Không đọc được ảnh: {exc}"}), 400
+
+    if not text:
+        return jsonify({"success": False, "message": "Không nhận diện được chữ rõ ràng từ ảnh."}), 422
+
+    return jsonify({"success": True, "text": text}), 200
+
+
+if __name__ == "__main__":
+    init_history_db()
     app.run(host="127.0.0.1", port=5000, debug=True)

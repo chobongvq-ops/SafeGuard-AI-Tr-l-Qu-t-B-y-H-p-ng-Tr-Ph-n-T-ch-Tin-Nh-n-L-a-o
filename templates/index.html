@@ -1,4 +1,4 @@
-
+﻿
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -191,6 +191,35 @@
 
     textarea::placeholder {
       color: #94a3b8;
+    }
+
+    .attach-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+
+    .attach-status {
+      flex: 1 1 220px;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
     .input-hint {
@@ -592,6 +621,38 @@
         maxlength="20000"
       ></textarea>
 
+      <div class="attach-bar">
+        <input
+          id="documentFile"
+          class="file-input"
+          type="file"
+          accept=".txt,.md,.pdf,.docx"
+          onchange="uploadDocument(this)"
+        >
+        <input
+          id="imageFile"
+          class="file-input"
+          type="file"
+          accept=".png,.jpg,.jpeg,.webp"
+          onchange="uploadImage(this)"
+        >
+        <button
+          type="button"
+          class="secondary"
+          onclick="document.getElementById('documentFile').click()">
+          📄 Tải file
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          onclick="document.getElementById('imageFile').click()">
+          🖼️ Tải ảnh
+        </button>
+        <span id="attachStatus" class="attach-status">
+          Hỗ trợ TXT, MD, PDF, DOCX hoặc ảnh PNG/JPG/WEBP.
+        </span>
+      </div>
+
       <div class="input-hint">
         <span>Hãy kiểm tra kỹ nội dung trước khi gửi.</span>
         <span id="charCount">0 ký tự</span>
@@ -794,6 +855,10 @@
     // XÓA NỘI DUNG
     function clearInput() {
       contentInput.value = "";
+      document.getElementById("documentFile").value = "";
+      document.getElementById("imageFile").value = "";
+      document.getElementById("attachStatus").textContent =
+        "Hỗ trợ TXT, MD, PDF, DOCX hoặc ảnh PNG/JPG/WEBP.";
 
       updateCharCount();
 
@@ -803,6 +868,77 @@
       hideStatus();
 
       contentInput.focus();
+    }
+
+    async function uploadDocument(input) {
+      await uploadFile(input, "/api/extract-file", "file", "Đang đọc file...");
+    }
+
+    async function uploadImage(input) {
+      await uploadFile(input, "/api/ocr", "file", "Đang nhận diện chữ trong ảnh...");
+    }
+
+    async function uploadFile(input, endpoint, fieldName, loadingMessage) {
+      const file = input.files && input.files[0];
+
+      if (!file) {
+        return;
+      }
+
+      hideError();
+      hideStatus();
+
+      const attachStatus = document.getElementById("attachStatus");
+      const formData = new FormData();
+
+      formData.append(fieldName, file);
+      attachStatus.textContent = loadingMessage;
+
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          body: formData
+        });
+
+        let data;
+
+        try {
+          data = await resp.json();
+        } catch (_) {
+          throw new Error("Máy chủ trả về dữ liệu không hợp lệ.");
+        }
+
+        if (!resp.ok || data.success === false) {
+          throw new Error(
+            data.message ||
+            `Không thể xử lý tệp (HTTP ${resp.status}).`
+          );
+        }
+
+        if (typeof data.text !== "string" || !data.text.trim()) {
+          throw new Error("Không trích xuất được nội dung từ tệp.");
+        }
+
+        contentInput.value = data.text.trim();
+        updateCharCount();
+        attachStatus.textContent = `Đã tải: ${file.name}`;
+        showStatus(
+          "Đã trích xuất nội dung. Kiểm tra lại rồi nhấn Phân tích ngay.",
+          "success"
+        );
+        contentInput.focus();
+
+      } catch (err) {
+        const message =
+          err.message || "Không thể tải tệp. Vui lòng thử lại.";
+
+        attachStatus.textContent = "Không thể xử lý tệp.";
+        showError(message);
+        showStatus(message, "error");
+
+      } finally {
+        input.value = "";
+      }
     }
 
     // HIỂN THỊ LỖI
