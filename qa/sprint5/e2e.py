@@ -4,7 +4,7 @@ from runtime import HERE, url, out, version, shutdown, db
 import samples
 
 rows = []
-cases = ["form"]
+cases = ["form", "safe", "message"]
 
 
 def check(condition, reason):
@@ -23,6 +23,37 @@ def test(kind):
         expect(btn).to_be_visible()
         layout()
         return "Form sẵn sàng"
+    contract = False
+    text = {"safe": samples.SAFE, "message": samples.URGENT}[kind]
+    field.fill(text)
+    content = field.input_value()
+    layout()
+    with page.expect_response(
+        "**/check-" + ("contract" if contract else "message")
+    ) as answer, page.expect_response("**/history?limit=15") as hist:
+        btn.click()
+    data = answer.value.json()
+    check(answer.value.ok and data.get("success") and hist.value.ok, "Lỗi API")
+    expect(page.locator("#resultCard")).to_be_visible()
+    badge = page.locator("#riskBadge").inner_text()
+    check(
+        data["risk_level"] in badge and str(data["risk_score"]) + "/100" in badge,
+        "Sai điểm hoặc mức",
+    )
+    warnings = page.locator("#warningsList").inner_text()
+    check(
+        warnings.strip() and page.locator("#recommendationsList").inner_text().strip(),
+        "Thiếu cảnh báo hoặc gợi ý",
+    )
+    layout()
+    page.locator("#resultCard").screenshot(path=out / f"{width}-{kind}.png")
+    if kind in ("message",) and not data.get("warnings"):
+        raise AssertionError("Không có cảnh báo trên mẫu rủi ro: " + badge)
+    if kind == "safe":
+        check(data["risk_level"] == "Thấp", "Mẫu thông thường bị cảnh báo quá mức")
+    if kind == "message":
+        check(data["risk_level"] == "Cao", "Không phát hiện yêu cầu OTP")
+    return badge + " | " + str(len(content)) + " ký tự"
 
 
 with sync_playwright() as pw:
