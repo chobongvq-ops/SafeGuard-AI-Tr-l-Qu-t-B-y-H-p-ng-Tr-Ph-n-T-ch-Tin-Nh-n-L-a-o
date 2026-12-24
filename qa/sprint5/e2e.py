@@ -4,7 +4,21 @@ from runtime import HERE, url, out, version, shutdown, db
 import samples
 
 rows = []
-cases = ["form", "safe", "message", "link", "contract", "txt", "md", "pdf", "docx"]
+cases = [
+    "form",
+    "safe",
+    "message",
+    "link",
+    "contract",
+    "txt",
+    "md",
+    "pdf",
+    "docx",
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+]
 
 
 def check(condition, reason):
@@ -26,10 +40,15 @@ def test(kind):
     contract = kind in ("contract", "txt", "docx")
     if contract:
         page.locator("[data-mode=contract]").click()
-    if kind in ("txt", "docx", "md", "pdf"):
+    if kind in ("txt", "docx", "md", "pdf", "png", "jpg", "jpeg", "webp"):
+        image = kind in ("png", "jpg", "jpeg", "webp")
         with page.expect_file_chooser() as picker:
-            page.locator('button[onclick*="' + "documentFile" + '"]').click()
-        with page.expect_response("**/api/" + "extract-file") as resp:
+            page.locator(
+                'button[onclick*="' + ("imageFile" if image else "documentFile") + '"]'
+            ).click()
+        with page.expect_response(
+            "**/api/" + ("ocr" if image else "extract-file")
+        ) as resp:
             picker.value.set_files(HERE / "mau" / ("mau." + kind))
         check(resp.value.ok, str(resp.value.json().get("message", "Lỗi đọc tệp")))
         expect(field).not_to_have_value("")
