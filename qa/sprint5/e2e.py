@@ -4,7 +4,7 @@ from runtime import HERE, url, out, version, shutdown, db
 import samples
 
 rows = []
-cases = ["form", "safe", "message", "link", "contract"]
+cases = ["form", "safe", "message", "link", "contract", "txt", "md", "pdf", "docx"]
 
 
 def check(condition, reason):
@@ -26,13 +26,25 @@ def test(kind):
     contract = kind in ("contract", "txt", "docx")
     if contract:
         page.locator("[data-mode=contract]").click()
-    text = {
-        "safe": samples.SAFE,
-        "message": samples.URGENT,
-        "link": samples.LINK,
-        "contract": samples.CONTRACT,
-    }[kind]
-    field.fill(text)
+    if kind in ("txt", "docx", "md", "pdf"):
+        with page.expect_file_chooser() as picker:
+            page.locator('button[onclick*="' + "documentFile" + '"]').click()
+        with page.expect_response("**/api/" + "extract-file") as resp:
+            picker.value.set_files(HERE / "mau" / ("mau." + kind))
+        check(resp.value.ok, str(resp.value.json().get("message", "Lỗi đọc tệp")))
+        expect(field).not_to_have_value("")
+        check(
+            ("OTP" if not contract else "cọc") in field.input_value(),
+            "Thiếu từ khóa trong nội dung trích xuất",
+        )
+    else:
+        text = {
+            "safe": samples.SAFE,
+            "message": samples.URGENT,
+            "link": samples.LINK,
+            "contract": samples.CONTRACT,
+        }[kind]
+        field.fill(text)
     content = field.input_value()
     layout()
     with page.expect_response(
