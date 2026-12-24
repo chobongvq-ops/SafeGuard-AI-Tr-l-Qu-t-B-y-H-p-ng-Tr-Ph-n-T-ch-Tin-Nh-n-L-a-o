@@ -18,6 +18,8 @@ cases = [
     "jpg",
     "jpeg",
     "webp",
+    "empty",
+    "long",
 ]
 
 
@@ -37,6 +39,15 @@ def test(kind):
         expect(btn).to_be_visible()
         layout()
         return "Form sẵn sàng"
+    if kind == "empty":
+        field.fill("    ")
+        btn.click()
+        expect(page.locator("#errorBox")).to_be_visible()
+        with page.expect_response("**/history?limit=15") as fresh:
+            page.locator('button[onclick*="loadHistory"]').click()
+        check(fresh.value.ok, "Lỗi khi tải lịch sử")
+        layout()
+        return "Báo lỗi"
     contract = kind in ("contract", "txt", "docx")
     if contract:
         page.locator("[data-mode=contract]").click()
@@ -62,6 +73,7 @@ def test(kind):
             "message": samples.URGENT,
             "link": samples.LINK,
             "contract": samples.CONTRACT,
+            "long": "A" * int(field.get_attribute("maxlength") or 20000),
         }[kind]
         field.fill(text)
     content = field.input_value()
