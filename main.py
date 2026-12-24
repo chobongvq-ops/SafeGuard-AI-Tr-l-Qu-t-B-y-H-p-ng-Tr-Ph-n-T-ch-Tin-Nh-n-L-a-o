@@ -13,7 +13,7 @@ class SafeGuardAnalyzer:
     SEVERITY_ORDER = {"Cao": 3, "Trung bình": 2, "Thấp": 1}
     RISK_SCORES = {"Thấp": 0, "Trung bình": 50, "Cao": 85}
     MAX_INPUT_LENGTH = 50_000
-    LONG_TEXT_REVIEW_THRESHOLD = 260
+    LONG_TEXT_REVIEW_THRESHOLD = 450
 
     OFFICIAL_DOMAINS = (
         "vietcombank.com.vn",
@@ -138,6 +138,10 @@ class SafeGuardAnalyzer:
         "cảnh báo giả mạo",
         "tại chi nhánh",
         "trực tiếp trên ứng dụng",
+        "giá thuê",
+        "thanh toán đầu tháng",
+        "miễn phí dịch vụ",
+        "phí quản lý minh bạch",
     )
 
     _DANGEROUS_EXTS = (".apk", ".exe", ".msi", ".bat", ".scr")
@@ -190,8 +194,10 @@ class SafeGuardAnalyzer:
 
     @classmethod
     def _normalize_input(cls, text: Any) -> Tuple[str, bool]:
-        if not isinstance(text, str):
+        if text is None:
             return "", False
+        if not isinstance(text, str):
+            text = str(text)
         sanitized = re.sub(
             r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\ufeff]", "", text
         )
@@ -422,7 +428,10 @@ class SafeGuardAnalyzer:
 
         if resp_type == "contract":
             for rule in self.contract_rules:
-                if self._has_keyword(lowered, rule["keyword"]):
+                if self._has_keyword(lowered, rule["keyword"]) and not (
+                    rule["level"] == "Trung bình"
+                    and self._is_negated_or_warning_context(lowered, rule["keyword"])
+                ):
                     matched.append(rule["keyword"])
                     warnings.append(
                         self._make_warning(
@@ -459,7 +468,7 @@ class SafeGuardAnalyzer:
             covered_high_texts += " " + " ".join(
                 r["keyword"]
                 for r in self.contract_rules
-                if self._has_keyword(lowered, r["keyword"])
+                if r["level"] == "Cao" and self._has_keyword(lowered, r["keyword"])
             )
         med_hits = [m for m in med_hits if m not in covered_high_texts]
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 import sqlite3
@@ -242,6 +243,56 @@ class TestAppIntegration(unittest.TestCase):
         self.assertEqual(old["input_text"], "Cũ")
         self.assertIsNone(old["risk_score"])
         self.assertEqual(database.get_check_history(), [])
+
+
+    def test_auto_analysis(self):
+        for payload, kind in [
+            ({"text": "Hợp đồng thuê phòng"}, "contract"),
+            ({"contract_text": "Phòng đẹp"}, "contract"),
+            ({"content": "Chào bạn"}, "message"),
+            ({"url": "https://example.org"}, "link"),
+        ]:
+            response = self.client.post("/analyze", json=payload)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json["type"], kind)
+        self.assertEqual(len(database.get_check_history()), 4)
+
+    def test_score_written_to_disk(self):
+        data = self.client.post("/check-message", json={"message": "Chuyển tiền gấp, gửi mã OTP"}).json
+        conn = sqlite3.connect(database.DB_PATH)
+        try:
+            stored = conn.execute("SELECT risk_score FROM check_history WHERE id=?", (data["id"],)).fetchone()
+            self.assertEqual(stored, (data["risk_score"],))
+        finally:
+            conn.close()
+
+    def test_ocr_rejects_non_image(self):
+        with patch("app.Image", object()), patch("app.pytesseract"):
+            response = self.client.post("/api/ocr", data={"file": (io.BytesIO(b"test"), "a.txt")})
+        self.assertEqual(response.status_code, 400)
+
+    def test_extract_text_file(self) -> None:
+        resp = self.client.post(
+            "/api/extract-file",
+            data={
+                "file": (
+                    io.BytesIO("Nội dung từ file".encode("utf-8")),
+                    "message.txt",
+                )
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["text"], "Nội dung từ file")
+
+    def test_malformed_pdf_returns_400(self) -> None:
+        resp = self.client.post(
+            "/api/extract-file",
+            data={"file": (io.BytesIO(b"not a pdf"), "broken.pdf")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(resp.get_json()["success"])
 
 
 if __name__ == "__main__":

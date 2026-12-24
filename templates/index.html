@@ -1,4 +1,4 @@
-
+﻿
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -101,7 +101,6 @@
 
     .card {
       background: var(--card);
-      overflow-wrap: anywhere;
       border: 1px solid var(--line);
       border-radius: 18px;
       padding: 25px;
@@ -194,19 +193,42 @@
       color: #94a3b8;
     }
 
-    .input-hint {
+    .attach-bar {
+      display: flex;
+      align-items: center;
       flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+
+    .attach-status {
+      flex: 1 1 220px;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .input-hint {
       display: flex;
       justify-content: space-between;
       gap: 10px;
       margin-top: 8px;
       color: var(--muted);
       font-size: 12px;
-    }
-
-    .near-limit {
-      color: var(--med-fg);
-      font-weight: 700;
     }
 
     /* BUTTONS */
@@ -286,10 +308,10 @@
       display: flex;
     }
 
-    .status-msg.warning {
-      background: var(--med-bg);
-      color: var(--med-fg);
-      border-color: var(--med-bd);
+    .status-msg.error {
+      background: var(--high-bg);
+      color: var(--high-fg);
+      border-color: var(--high-bd);
     }
 
     .status-msg.success {
@@ -331,58 +353,7 @@
 
     .result-box {
       display: none;
-      scroll-margin-top: 15px;
-    }
-
-    .result-type {
-      color: var(--muted);
-      margin: 0 0 3px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .risk-panel {
-      padding: 16px;
-      margin-bottom: 16px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #f8fafc;
-    }
-
-    .risk-score {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 5px;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .risk-score strong {
-      margin-left: auto;
-      font-size: 24px;
-      line-height: 1.2;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .risk-track {
-      margin: 10px 0;
-      height: 7px;
-      background: #e2e8f0;
-      border-radius: 10px;
-      overflow: hidden;
-    }
-
-    #riskBar {
-      height: 100%;
-      border-radius: inherit;
-    }
-
-    .risk-notice {
-      margin: 10px 0 0;
-      color: #8a4107;
-      font-weight: 600;
-      font-size: 14px;
+      border-top: 4px solid var(--primary);
     }
 
     .result-box.show {
@@ -444,26 +415,19 @@
     }
 
     .summary-text {
-      margin: 0;
+      margin: 0 0 18px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 11px;
       font-size: 14px;
-    }
-
-    .warning-level {
-      display: inline-block;
-      margin-right: .6em;
-      border: 1px solid;
-      border-radius: 6px;
-      padding: 0 6px;
-      font-size: 12px;
-      font-weight: 700;
-      vertical-align: 1px;
     }
 
     .list-block {
       margin-top: 20px;
     }
 
-    .list-block h3 {
+    .list-block h4 {
       margin: 0 0 10px;
       font-size: 14px;
       color: #334155;
@@ -484,7 +448,6 @@
     /* HISTORY */
 
     .history-header {
-      flex-wrap: wrap;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -533,10 +496,7 @@
       color: var(--text);
       font-size: 13.5px;
       font-weight: 700;
-      overflow-wrap: anywhere;
-      white-space: pre-wrap;
-      max-height: 8em;
-      overflow-y: auto;
+      word-break: break-word;
     }
 
     .history-summary {
@@ -633,11 +593,11 @@
         Chọn loại nội dung và nhập thông tin bạn muốn kiểm tra.
       </p>
 
-      <div class="mode-tabs" role="group" aria-label="Loại nội dung">
+      <div class="mode-tabs" role="tablist">
         <button
           type="button"
           class="tab-btn active"
-          data-mode="message" aria-pressed="true"
+          data-mode="message"
           onclick="setMode('message')">
           💬 Tin nhắn / Link
         </button>
@@ -645,7 +605,7 @@
         <button
           type="button"
           class="tab-btn"
-          data-mode="contract" aria-pressed="false"
+          data-mode="contract"
           onclick="setMode('contract')">
           📄 Hợp đồng
         </button>
@@ -658,11 +618,43 @@
       <textarea
         id="contentInput"
         placeholder="Dán nội dung tin nhắn, đường link hoặc điều khoản hợp đồng vào đây..."
-        aria-describedby="charCount errorBox"
+        maxlength="{{ max_length }}"
       ></textarea>
 
+      <div class="attach-bar">
+        <input
+          id="documentFile"
+          class="file-input"
+          type="file"
+          accept=".txt,.md,.pdf,.docx"
+          onchange="uploadDocument(this)"
+        >
+        <input
+          id="imageFile"
+          class="file-input"
+          type="file"
+          accept=".png,.jpg,.jpeg,.webp"
+          onchange="uploadImage(this)"
+        >
+        <button
+          type="button"
+          class="secondary"
+          onclick="document.getElementById('documentFile').click()">
+          📄 Tải file
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          onclick="document.getElementById('imageFile').click()">
+          🖼️ Tải ảnh
+        </button>
+        <span id="attachStatus" class="attach-status">
+          Hỗ trợ TXT, MD, PDF, DOCX hoặc ảnh PNG/JPG/WEBP.
+        </span>
+      </div>
+
       <div class="input-hint">
-        <span>Chỉ phân tích tối đa {{ "{:,}".format(max_length).replace(",", ".") }} ký tự đầu tiên.</span>
+        <span>Hãy kiểm tra kỹ nội dung trước khi gửi.</span>
         <span id="charCount">0 ký tự</span>
       </div>
 
@@ -674,7 +666,7 @@
           type="button"
           class="primary"
           onclick="analyzeInput()">
-          Phân tích ngay
+          🔍 Phân tích ngay
         </button>
 
         <button
@@ -715,29 +707,23 @@
     </section>
 
     <!-- RESULT CARD -->
-    <section id="resultCard" class="card result-box" aria-labelledby="resultTitle" tabindex="-1">
+    <section id="resultCard" class="card result-box">
       <div class="result-top">
-        <div>
-          <p class="result-type" id="resultType"></p>
-          <h2 class="result-title" id="resultTitle">Kết quả phân tích</h2>
-        </div>
-        <span id="riskBadge" class="badge"></span>
+        <h2 class="result-title">📊 Kết quả phân tích</h2>
+        <span id="riskBadge" class="badge badge-low">
+          Thấp (Điểm rủi ro: 0/100)
+        </span>
       </div>
 
-      <div class="risk-panel">
-        <div class="risk-score">Điểm rủi ro <strong id="riskScore"></strong><span>/ 100</span></div>
-        <div class="risk-track" aria-hidden="true"><div id="riskBar"></div></div>
-        <p id="summaryText" class="summary-text"></p>
-        <p id="resultNotice" class="risk-notice" hidden></p>
-      </div>
+      <p id="summaryText" class="summary-text"></p>
 
       <div class="list-block">
-        <h3>Cảnh báo (<span id="warningCount"></span>)</h3>
+        <h4>⚠️ Cảnh báo phát hiện</h4>
         <ul id="warningsList"></ul>
       </div>
 
       <div class="list-block">
-        <h3>Khuyến nghị xử lý</h3>
+        <h4>✓ Khuyến nghị xử lý</h4>
         <ul id="recommendationsList"></ul>
       </div>
     </section>
@@ -754,26 +740,36 @@
         </button>
       </div>
 
-      <div id="historyError" class="error-msg{% if history is none %} show{% endif %}" role="alert">
-        Không thể tải lịch sử. Vui lòng thử làm mới.
-      </div>
       <div id="historyList" class="history-list">
-        {% if history %}
+        {% if history is none %}
+          <div class="empty-state">Không thể tải lịch sử. Vui lòng thử lại.</div>
+        {% elif history %}
           {% for item in history %}
             <div class="history-item">
               <div class="history-meta">
                 <span>
-                  <strong>{{ item.content_label }}</strong> · Rủi ro {{ item.risk_label }}
-                  · {{ (item.risk_score|string ~ "/100") if item.risk_score is not none else "Chưa có điểm" }}
+                  <strong>
+                    {{ item.content_label }}
+                  </strong>
+                  · Mức:
+                  <strong>{{ item.risk_label }}{% if item.risk_score is not none %} · {{ item.risk_score }}/100{% endif %}</strong>
                 </span>
-                <time datetime="{{ item.created_at }}">{{ item.created_at|replace("T", " ") }}</time>
+                <span>{{ item.created_at }}</span>
               </div>
-              <div class="history-input">{{ item.input_text }}</div>
-              <div class="history-summary">{{ item.warning_summary or "Chưa có tóm tắt." }}</div>
+
+              <div class="history-input">
+                {{ item.input_text | truncate(300, true) }}
+              </div>
+
+              <div class="history-summary">
+                {{ item.warning_summary }}
+              </div>
             </div>
           {% endfor %}
-        {% elif history is not none %}
-          <div class="empty-state">Chưa có lịch sử kiểm tra.</div>
+        {% else %}
+          <div class="empty-state">
+            📋 Chưa có lịch sử kiểm tra nào.
+          </div>
         {% endif %}
       </div>
     </section>
@@ -789,27 +785,10 @@
 
     const contentInput = document.getElementById("contentInput");
 
-    const maxLength = {{ max_length|tojson }};
-    const typeLabels = {{ type_labels|tojson }};
-    const resultCard = document.getElementById("resultCard");
-    const analyzeButton = document.getElementById("analyzeBtn");
-    let pendingRequest = null;
-
-    function resetResult() {
-      if (pendingRequest) {
-        pendingRequest.abort();
-        pendingRequest = null;
-      }
-      analyzeButton.disabled = false;
-      analyzeButton.textContent = "Phân tích ngay";
-      resultCard.classList.remove("show");
-      hideError();
-      hideStatus();
-    }
-
-    contentInput.addEventListener("input", () => {
-      resetResult();
-      updateCharCount();
+    // ĐẾM SỐ KÝ TỰ
+    contentInput.addEventListener("input", function () {
+      document.getElementById("charCount").textContent =
+        this.value.length + " ký tự";
     });
 
     // CHỌN CHẾ ĐỘ KIỂM TRA
@@ -820,7 +799,7 @@
         const active = btn.dataset.mode === mode;
 
         btn.classList.toggle("active", active);
-        btn.setAttribute("aria-pressed", String(active));
+        btn.setAttribute("aria-selected", String(active));
       });
 
       const label = document.getElementById("inputLabel");
@@ -839,7 +818,8 @@
           "Dán nội dung tin nhắn hoặc đường link nghi ngờ vào đây...";
       }
 
-      resetResult();
+      hideError();
+      hideStatus();
     }
 
     // ĐIỀN DỮ LIỆU MẪU
@@ -864,20 +844,103 @@
       }
 
       updateCharCount();
+      hideError();
+      hideStatus();
     }
 
+    // CẬP NHẬT SỐ KÝ TỰ
     function updateCharCount() {
-      const count = Array.from(contentInput.value).length;
-      const counter = document.getElementById("charCount");
-      counter.textContent = count.toLocaleString("vi-VN") + " ký tự";
-      counter.classList.toggle("near-limit", count > maxLength);
+      document.getElementById("charCount").textContent =
+        contentInput.value.length + " ký tự";
     }
 
+    // XÓA NỘI DUNG
     function clearInput() {
       contentInput.value = "";
+      document.getElementById("documentFile").value = "";
+      document.getElementById("imageFile").value = "";
+      document.getElementById("attachStatus").textContent =
+        "Hỗ trợ TXT, MD, PDF, DOCX hoặc ảnh PNG/JPG/WEBP.";
+
       updateCharCount();
-      resetResult();
+
+      document.getElementById("resultCard").classList.remove("show");
+
+      hideError();
+      hideStatus();
+
       contentInput.focus();
+    }
+
+    async function uploadDocument(input) {
+      await uploadFile(input, "/api/extract-file", "file", "Đang đọc file...");
+    }
+
+    async function uploadImage(input) {
+      await uploadFile(input, "/api/ocr", "file", "Đang nhận diện chữ trong ảnh...");
+    }
+
+    async function uploadFile(input, endpoint, fieldName, loadingMessage) {
+      const file = input.files && input.files[0];
+
+      if (!file) {
+        return;
+      }
+
+      hideError();
+      hideStatus();
+
+      const attachStatus = document.getElementById("attachStatus");
+      const formData = new FormData();
+
+      formData.append(fieldName, file);
+      attachStatus.textContent = loadingMessage;
+
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          body: formData
+        });
+
+        let data;
+
+        try {
+          data = await resp.json();
+        } catch (_) {
+          throw new Error("Máy chủ trả về dữ liệu không hợp lệ.");
+        }
+
+        if (!resp.ok || data.success === false) {
+          throw new Error(
+            data.message ||
+            `Không thể xử lý tệp (HTTP ${resp.status}).`
+          );
+        }
+
+        if (typeof data.text !== "string" || !data.text.trim()) {
+          throw new Error("Không trích xuất được nội dung từ tệp.");
+        }
+
+        contentInput.value = data.text.trim();
+        updateCharCount();
+        attachStatus.textContent = `Đã tải: ${file.name}`;
+        showStatus(
+          "Đã trích xuất nội dung. Kiểm tra lại rồi nhấn Phân tích ngay.",
+          "success"
+        );
+        contentInput.focus();
+
+      } catch (err) {
+        const message =
+          err.message || "Không thể tải tệp. Vui lòng thử lại.";
+
+        attachStatus.textContent = "Không thể xử lý tệp.";
+        showError(message);
+        showStatus(message, "error");
+
+      } finally {
+        input.value = "";
+      }
     }
 
     // HIỂN THỊ LỖI
@@ -901,8 +964,8 @@
 
       box.className = "status-msg show";
 
-      if (type === "warning") {
-        box.classList.add("warning");
+      if (type === "error") {
+        box.classList.add("error");
       }
 
       if (type === "success") {
@@ -934,158 +997,290 @@
       box.textContent = "";
     }
 
-    const riskStyles = {
-      "Thấp": "badge-low",
-      "Trung bình": "badge-med",
-      "Cao": "badge-high"
-    };
+    // PHÂN LOẠI MỨC ĐỘ RỦI RO
+    function badgeClass(level) {
+      const norm = (level || "").toLowerCase();
 
-    function renderList(id, items, fallback) {
-      const list = document.getElementById(id);
-      list.replaceChildren();
-      for (const item of items.length ? items : [fallback]) {
+      if (
+        norm.includes("cao") ||
+        norm.includes("danger") ||
+        norm.includes("high")
+      ) {
+        return "badge badge-high";
+      }
+
+      if (
+        norm.includes("trung bình") ||
+        norm.includes("warning") ||
+        norm.includes("medium")
+      ) {
+        return "badge badge-med";
+      }
+
+      return "badge badge-low";
+    }
+
+    // HIỂN THỊ DANH SÁCH
+    function renderList(elId, items, fallbackText) {
+      const ul = document.getElementById(elId);
+
+      ul.innerHTML = "";
+
+      if (!items || items.length === 0) {
         const li = document.createElement("li");
-        if (typeof item === "string") {
-          li.textContent = item;
-        } else {
-          const level = document.createElement("span");
-          level.className = "warning-level " + (riskStyles[item.level] || "");
-          level.textContent = item.level || "Lưu ý";
-          li.append(level, item.message || item.detail || item.title || "Cần kiểm tra thêm.");
-        }
-        list.append(li);
+
+        li.textContent = fallbackText;
+
+        ul.appendChild(li);
+
+        return;
       }
+
+      items.forEach((item) => {
+        const li = document.createElement("li");
+
+        li.textContent =
+          typeof item === "string"
+            ? item
+            : (item.message || JSON.stringify(item));
+
+        ul.appendChild(li);
+      });
     }
 
-    function showResult(data) {
-      const {risk_level: level, risk_score: score, warnings, recommendations} = data;
-      const summary = data.warning_summary || data.summary;
-      if (!Number.isInteger(score) || score < 0 || score > 100 ||
-          !Object.hasOwn(riskStyles, level) || !Object.hasOwn(typeLabels, data.content_type) ||
-          !summary || !Array.isArray(warnings) || !Array.isArray(recommendations)) {
-        throw new Error("Kết quả phân tích thiếu dữ liệu. Vui lòng thử lại.");
-      }
-
-      document.getElementById("resultType").textContent = typeLabels[data.content_type];
-      const badge = document.getElementById("riskBadge");
-      badge.className = "badge " + riskStyles[level];
-      badge.textContent = "Rủi ro " + level.toLowerCase();
-      document.getElementById("riskScore").textContent = score;
-      const bar = document.getElementById("riskBar");
-      bar.style.width = score + "%";
-      bar.style.backgroundColor = getComputedStyle(badge).color;
-      document.getElementById("summaryText").textContent = summary;
-      document.getElementById("warningCount").textContent = warnings.length;
-      renderList("warningsList", warnings, "Chưa phát hiện dấu hiệu rủi ro.");
-      renderList("recommendationsList", recommendations, "Kiểm tra lại nguồn thông tin trước khi giao dịch.");
-
-      const notices = [];
-      if (data.is_truncated) {
-        notices.push("Chỉ phân tích " + maxLength.toLocaleString("vi-VN") +
-          " ký tự đầu tiên. Hãy kiểm tra riêng phần còn lại.");
-      }
-      if (data.history_saved === false) {
-        notices.push("Chưa lưu được kết quả này vào lịch sử.");
-      }
-      const notice = document.getElementById("resultNotice");
-      notice.textContent = notices.join(" ");
-      notice.hidden = !notices.length;
-      resultCard.classList.add("show");
-      showStatus(notices.length ? "Đã phân tích. Vui lòng xem lưu ý bên dưới." :
-        "Phân tích hoàn tất.", notices.length ? "warning" : "success");
-      resultCard.focus({preventScroll: true});
-      resultCard.scrollIntoView({block: "start"});
-    }
-
+    // PHÂN TÍCH NỘI DUNG
     async function analyzeInput() {
-      resetResult();
+      hideError();
+      hideStatus();
+
       const text = contentInput.value.trim();
+
+      // KIỂM TRA DỮ LIỆU ĐẦU VÀO
       if (!text) {
         showError("Vui lòng nhập nội dung cần kiểm tra trước khi phân tích.");
         contentInput.focus();
         return;
       }
-      const isContract = currentMode === "contract";
-      const endpoint = isContract ? "/check-contract" : "/check-message";
-      const payload = isContract ? {contract_text: text} : {content: text};
-      const controller = new AbortController();
-      pendingRequest = controller;
+
+      const endpoint =
+        currentMode === "contract"
+          ? "/check-contract"
+          : "/check-message";
+
+      // GIỮ NGUYÊN CẤU TRÚC PAYLOAD BACKEND
+      const payload =
+        currentMode === "contract"
+          ? {
+              contract_text: text,
+              content: text,
+              type: "contract"
+            }
+          : {
+              content: text,
+              message: text
+            };
+
+      const analyzeButton = document.getElementById("analyzeBtn");
+
+      // TRẠNG THÁI ĐANG XỬ LÝ
       analyzeButton.disabled = true;
-      analyzeButton.textContent = "Đang phân tích…";
-      showStatus("Đang kiểm tra nội dung…", "info", true);
+      analyzeButton.textContent = "Đang phân tích...";
+
+      showStatus(
+        "Đang gửi dữ liệu và phân tích. Vui lòng chờ trong giây lát.",
+        "info",
+        true
+      );
+
       try {
         const resp = await fetch(endpoint, {
           method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify(payload),
-          signal: controller.signal
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
         });
-        const data = await resp.json().catch(() => null);
-        if (pendingRequest !== controller) return;
-        if (!resp.ok || data?.success !== true) {
-          throw new Error(data?.message || "Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại.");
+
+        let data;
+
+        try {
+          data = await resp.json();
+        } catch (_) {
+          throw new Error(
+            "Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại."
+          );
         }
-        showResult(data);
-        if (data.history_saved) loadHistory();
+
+        if (!resp.ok || data.success === false) {
+          const message =
+            data.message ||
+            `Yêu cầu không thành công (HTTP ${resp.status}).`;
+
+          showError(message);
+          showStatus(message, "error");
+
+          return;
+        }
+
+        // HIỂN THỊ MỨC ĐỘ RỦI RO
+        const level = data.risk_level || "Thấp";
+
+        const score =
+          typeof data.risk_score === "number"
+            ? data.risk_score
+            : 0;
+
+        const badge = document.getElementById("riskBadge");
+
+        badge.className = badgeClass(level);
+
+        badge.textContent =
+          `${level} (Điểm rủi ro: ${score}/100)`;
+
+        // HIỂN THỊ TÓM TẮT
+        document.getElementById("summaryText").textContent =
+          data.warning_summary || data.summary || "";
+
+        // HIỂN THỊ CẢNH BÁO
+        renderList(
+          "warningsList",
+          data.warnings,
+          "Không có cảnh báo rủi ro nào được phát hiện."
+        );
+
+        // HIỂN THỊ KHUYẾN NGHỊ
+        renderList(
+          "recommendationsList",
+          data.recommendations,
+          "Luôn kiểm tra kỹ nguồn thông tin trước khi giao dịch."
+        );
+
+        // HIỂN THỊ KẾT QUẢ
+        const resultCard = document.getElementById("resultCard");
+
+        resultCard.classList.add("show");
+
+        showStatus(
+          "Phân tích hoàn tất. Hãy xem mức độ rủi ro và khuyến nghị bên dưới.",
+          "success"
+        );
+
+        // CẬP NHẬT LỊCH SỬ
+        if (data.history_saved === false) {
+          showStatus("Đã phân tích nhưng không lưu được lịch sử.", "error");
+        } else {
+          await loadHistory();
+        }
+
+        resultCard.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+
       } catch (err) {
-        if (pendingRequest !== controller) return;
-        hideStatus();
-        showError(err instanceof TypeError ? "Không thể kết nối máy chủ. Vui lòng thử lại." : err.message);
+        const message =
+          err.message ||
+          "Lỗi kết nối tới máy chủ phân tích. Vui lòng thử lại.";
+
+        showError(message);
+        showStatus(message, "error");
+
       } finally {
-        if (pendingRequest === controller) {
-          pendingRequest = null;
-          analyzeButton.disabled = false;
-          analyzeButton.textContent = "Phân tích ngay";
-        }
+        // KHÔI PHỤC NÚT PHÂN TÍCH
+        analyzeButton.disabled = false;
+        analyzeButton.textContent = "🔍 Phân tích ngay";
       }
     }
 
-    let historyRequest = 0;
+    // TẢI LỊCH SỬ
     async function loadHistory() {
-      const id = ++historyRequest;
-      const list = document.getElementById("historyList");
-      const error = document.getElementById("historyError");
-      error.classList.remove("show");
+      const listEl = document.getElementById("historyList");
+
       try {
-        const resp = await fetch("/history?limit=20");
-        const data = await resp.json();
-        if (id !== historyRequest) return;
-        if (!resp.ok || !data.success || !Array.isArray(data.items)) {
+        const resp = await fetch("/history?limit=15");
+
+        if (!resp.ok) {
           throw new Error("Không thể tải lịch sử.");
         }
-        const fragment = document.createDocumentFragment();
-        if (!data.items.length) {
+
+        const data = await resp.json();
+
+        const items = data.items || data.history || [];
+
+        listEl.innerHTML = "";
+
+        if (!items.length) {
           const empty = document.createElement("div");
+
           empty.className = "empty-state";
-          empty.textContent = "Chưa có lịch sử kiểm tra.";
-          fragment.append(empty);
+          empty.textContent = "📋 Chưa có lịch sử kiểm tra nào.";
+
+          listEl.appendChild(empty);
+
+          return;
         }
-        for (const item of data.items) {
-          const row = document.createElement("div");
-          row.className = "history-item";
+
+        items.forEach((item) => {
+          const div = document.createElement("div");
+
+          div.className = "history-item";
+
+          const typeLabel =
+            item.content_label || "Nội dung khác";
+
           const meta = document.createElement("div");
+
           meta.className = "history-meta";
-          const label = document.createElement("span");
-          const type = document.createElement("strong");
-          type.textContent = item.content_label;
-          const score = item.risk_score == null ? "Chưa có điểm" : item.risk_score + "/100";
-          label.append(type, " · Rủi ro " + item.risk_label + " · " + score);
-          const date = document.createElement("time");
-          date.dateTime = item.created_at;
-          date.textContent = item.created_at.replace("T", " ");
-          meta.append(label, date);
-          const input = document.createElement("div");
-          input.className = "history-input";
-          input.textContent = item.input_text;
-          const summary = document.createElement("div");
-          summary.className = "history-summary";
-          summary.textContent = item.warning_summary || "Chưa có tóm tắt.";
-          row.append(meta, input, summary);
-          fragment.append(row);
-        }
-        list.replaceChildren(fragment);
+
+          const type = document.createElement("span");
+
+          const strong = document.createElement("strong");
+
+          strong.textContent = typeLabel;
+
+          type.appendChild(strong);
+
+          type.appendChild(
+            document.createTextNode(
+              " · Mức: " + (item.risk_label || item.risk_level || "") +
+              (Number.isInteger(item.risk_score) ? " · " + item.risk_score + "/100" : "")
+            )
+          );
+
+          const date = document.createElement("span");
+
+          date.textContent = item.created_at || "";
+
+          meta.appendChild(type);
+          meta.appendChild(date);
+
+          const inputDiv = document.createElement("div");
+
+          inputDiv.className = "history-input";
+          inputDiv.textContent = (item.input_text || "").slice(0, 300);
+
+          const sumDiv = document.createElement("div");
+
+          sumDiv.className = "history-summary";
+          sumDiv.textContent = item.warning_summary || "";
+
+          div.appendChild(meta);
+          div.appendChild(inputDiv);
+          div.appendChild(sumDiv);
+
+          listEl.appendChild(div);
+        });
+
       } catch (_) {
-        if (id === historyRequest) error.classList.add("show");
+        if (!listEl.children.length) {
+          const empty = document.createElement("div");
+
+          empty.className = "empty-state";
+          empty.textContent =
+            "Chưa thể tải lịch sử. Vui lòng thử làm mới.";
+
+          listEl.appendChild(empty);
+        }
       }
     }
   </script>
