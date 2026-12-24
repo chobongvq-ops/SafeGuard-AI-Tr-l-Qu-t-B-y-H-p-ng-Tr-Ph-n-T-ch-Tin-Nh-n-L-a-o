@@ -20,6 +20,7 @@ cases = [
     "webp",
     "empty",
     "long",
+    "tabs",
 ]
 
 
@@ -29,6 +30,10 @@ def check(condition, reason):
 
 
 def layout():
+    check(
+        page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),
+        "Tràn ngang",
+    )
     expect(btn).to_be_enabled()
 
 
@@ -48,6 +53,16 @@ def test(kind):
         check(fresh.value.ok, "Lỗi khi tải lịch sử")
         layout()
         return "Báo lỗi"
+    if kind == "tabs":
+        for i in range(20):
+            page.locator(
+                '[data-mode="' + ("contract" if i % 2 == 0 else "message") + '"]'
+            ).click()
+        check(
+            page.locator(".tab-btn.active").count() == 1
+            and page.locator(".tab-btn.active").get_attribute("data-mode") == "message",
+            "Sai tab",
+        )
     contract = kind in ("contract", "txt", "docx")
     if contract:
         page.locator("[data-mode=contract]").click()
@@ -74,6 +89,7 @@ def test(kind):
             "link": samples.LINK,
             "contract": samples.CONTRACT,
             "long": "A" * int(field.get_attribute("maxlength") or 20000),
+            "tabs": samples.URGENT,
         }[kind]
         field.fill(text)
     content = field.input_value()
@@ -108,7 +124,7 @@ def test(kind):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("S5_BROWSER") or None)
-    for width in (1366,):
+    for width in (390, 1366):
         page = browser.new_page(viewport={"width": width, "height": 850})
         page.set_default_timeout(20000)
         field = page.locator("#contentInput")
