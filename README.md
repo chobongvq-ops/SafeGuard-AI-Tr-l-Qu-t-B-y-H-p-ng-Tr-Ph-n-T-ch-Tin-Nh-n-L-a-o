@@ -1,4 +1,4 @@
-# SafeGuard AI – Trợ Lý Quét Bẫy Hợp Đồng Trọ & Phân Tích Tin Nhắn Lừa Đảo
+﻿# SafeGuard AI – Trợ Lý Quét Bẫy Hợp Đồng Trọ & Phân Tích Tin Nhắn Lừa Đảo
 
 **NHÓM 25 - N2SA**
 
@@ -45,11 +45,11 @@ Kết quả phân tích gồm mức độ rủi ro, danh sách dấu hiệu cả
 | Sprint 4 | `N2SA-30` | Sinh gợi ý xử lý và lưu ý an toàn | Done |
 | Sprint 4 | `N2SA-31` | Xử lý edge cases và dữ liệu đầu vào bất thường | Done |
 | Sprint 4 | `N2SA-32` | Mở rộng unit test và kiểm tra hồi quy | Done |
-| Sprint 5 | `N2SA-33` | Tích hợp trích xuất TXT, MD, PDF và DOCX | In Progress |
-| Sprint 5 | `N2SA-34` | Tích hợp OCR PNG, JPG, JPEG và WEBP | In Progress |
-| Sprint 5 | `N2SA-35` | Kiểm thử End-to-End các luồng người dùng | In Progress |
-| Sprint 5 | `N2SA-36` | Kiểm tra toàn vẹn database, dọn tệp tạm và bàn giao | In Progress |
-| Sprint 5 | `N2SA-37` | Hoàn thiện README, nhánh `main` và ghi chú bàn giao | In Progress |
+| Sprint 5 | `N2SA-33` | Tích hợp trích xuất TXT, MD, PDF và DOCX | Done |
+| Sprint 5 | `N2SA-34` | Tích hợp OCR PNG, JPG, JPEG và WEBP | Done |
+| Sprint 5 | `N2SA-35` | Kiểm thử End-to-End các luồng người dùng | Done |
+| Sprint 5 | `N2SA-36` | Kiểm tra toàn vẹn database, dọn tệp tạm và bàn giao | Done |
+| Sprint 5 | `N2SA-37` | Hoàn thiện README, nhánh `main` và ghi chú bàn giao | Done |
 
 ## 3. Bảng phân công chi tiết theo Jira
 
@@ -71,11 +71,11 @@ Kết quả phân tích gồm mức độ rủi ro, danh sách dấu hiệu cả
 | `N2SA-30` | Kiên Phạm | Sinh gợi ý xử lý và lưu ý an toàn | Done |
 | `N2SA-31` | Kiên Phạm | Xử lý edge cases và dữ liệu đầu vào bất thường | Done |
 | `N2SA-32` | Lô Bảo Gia | Mở rộng unit test, hồi quy và kiểm tra dữ liệu | Done |
-| `N2SA-33` | Tạ Nguyễn Việt Duy | Tích hợp tải/trích xuất TXT, MD, PDF, DOCX | In Progress |
-| `N2SA-34` | Tạ Nguyễn Việt Duy | Tích hợp OCR PNG, JPG, JPEG, WEBP | In Progress |
-| `N2SA-35` | Tạ Nguyễn Việt Duy | Kiểm thử End-to-End các luồng người dùng | In Progress |
-| `N2SA-36` | Lô Bảo Gia | Kiểm tra toàn vẹn database, dọn tệp tạm và bàn giao | In Progress |
-| `N2SA-37` | Hoàng Anh Trần Lê | Hoàn thiện README, nhánh `main` và ghi chú bàn giao | In Progress |
+| `N2SA-33` | Tạ Nguyễn Việt Duy | Tích hợp tải/trích xuất TXT, MD, PDF, DOCX | Done |
+| `N2SA-34` | Tạ Nguyễn Việt Duy | Tích hợp OCR PNG, JPG, JPEG, WEBP | Done |
+| `N2SA-35` | Tạ Nguyễn Việt Duy | Kiểm thử End-to-End các luồng người dùng | Done |
+| `N2SA-36` | Lô Bảo Gia | Kiểm tra toàn vẹn database, dọn tệp tạm và bàn giao | Done |
+| `N2SA-37` | Hoàng Anh Trần Lê | Hoàn thiện README, nhánh `main` và ghi chú bàn giao | Done |
 
 ## Kiến trúc hệ thống
 
@@ -319,8 +319,9 @@ Cài Tesseract OCR, kiểm tra `tesseract` trong `PATH`, hoặc đặt `TESSERAC
 ## Ghi chú bàn giao
 
 - Nhánh bàn giao chính: `main`.
-- N2SA-17–N2SA-32 đã `Done`; N2SA-33–N2SA-37 đang `In Progress`.
+- N2SA-17–N2SA-32 đã `Done`; N2SA-33–N2SA-37 đang `Done`.
 - Trước khi bàn giao, chạy `python -m unittest discover -v` hoặc `python -m pytest -v`.
 - Chạy `python app.py`, mở `http://127.0.0.1:5000`, rồi kiểm tra luồng tin nhắn, link, hợp đồng, upload/OCR và lịch sử.
 - Kiểm tra `database.py`, schema SQLite và file database trước khi merge.
 - Không commit secret, API key, dữ liệu cá nhân, database thật hoặc file tạm.
+
