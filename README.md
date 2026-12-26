@@ -67,7 +67,7 @@ python app.py
 | Mã SV | Họ và tên | GitHub | Email commit | Vai trò |
 |---|---|---|---|---|
 | 25S1020009 | Trần Lê Hoàng Anh | chobongvq-ops | chobongvq@gmail.com | Nhóm trưởng |
-| [25S1020122] | Tạ Nguyễn Việt Duy | vduy20112007-png | vduy20112007@gmail.com | Thành viên |
+| 25S1020122 | Tạ Nguyễn Việt Duy | vduy20112007-png | vduy20112007@gmail.com | Thành viên |
 | 25S1020051 | Phạm Bá Kiên | kientuat | phambakien030407@gmail.com | Thành viên |
 | 25S1020123 | Lô Bảo Gia | bgia260107-cmyk | bgia260107@gmail.com | Thành viên |
 
@@ -76,9 +76,9 @@ python app.py
 | Mã SV | Họ và tên | Nhiệm vụ chính | PR tiêu biểu | Đóng góp (%) |
 |---|---|---|---|---|
 | 25S1020009 | Trần Lê Hoàng Anh | Nhóm trưởng: điều phối dự án, thiết lập repo/Jira, xử lý xung đột & gộp PR, hoàn thiện README, dọn file trùng/tạm (`app2.py`, `database2.py`), hỗ trợ chốt bàn giao Sprint 3–5 (`N2SA-17`, `N2SA-18`, `N2SA-36`, `N2SA-37`) | #1, #2, #6, #7, #8, #9, #10, #13, #18, #19, #20 | 100 |
-| [Mã SV Duy] | Tạ Nguyễn Việt Duy | Giao diện web & responsive, route Flask kiểm tra hợp đồng/tin nhắn/link, bộ kiểm thử E2E/UI/upload/OCR/history (`N2SA-5`, `N2SA-6`, `N2SA-19`, `N2SA-20`, `N2SA-24`, `N2SA-28`, `N2SA-33`–`N2SA-35`) | #3, #12, #20 | [số nguyên] |
-| 25S1020051 | Phạm Bá Kiên | Logic phân tích hợp đồng/tin nhắn/link, thuật toán chấm điểm rủi ro, gợi ý an toàn, edge cases, tích hợp `main.py`–`app.py` và unit test (`N2SA-7`, `N2SA-8`, `N2SA-21`–`N2SA-23`, `N2SA-29`–`N2SA-31`) | #4, #5, #11, #14, #17 | [số nguyên] |
-| 25S1020123 | Lô Bảo Gia | SQLite schema `check_history`, lưu/truy vấn/lọc lịch sử (`database.py`), `test_history.py` và kiểm tra roundtrip dữ liệu (`N2SA-9`, `N2SA-25`–`N2SA-27`, `N2SA-32`, `N2SA-36`) | #16 | [số nguyên] |
+| [Mã SV Duy] | Tạ Nguyễn Việt Duy | Giao diện web & responsive, route Flask kiểm tra hợp đồng/tin nhắn/link, bộ kiểm thử E2E/UI/upload/OCR/history (`N2SA-5`, `N2SA-6`, `N2SA-19`, `N2SA-20`, `N2SA-24`, `N2SA-28`, `N2SA-33`–`N2SA-35`) | #3, #12, #20 | 100 |
+| 25S1020051 | Phạm Bá Kiên | Logic phân tích hợp đồng/tin nhắn/link, thuật toán chấm điểm rủi ro, gợi ý an toàn, edge cases, tích hợp `main.py`–`app.py` và unit test (`N2SA-7`, `N2SA-8`, `N2SA-21`–`N2SA-23`, `N2SA-29`–`N2SA-31`) | #4, #5, #11, #14, #17 | 100 |
+| 25S1020123 | Lô Bảo Gia | SQLite schema `check_history`, lưu/truy vấn/lọc lịch sử (`database.py`), `test_history.py` và kiểm tra roundtrip dữ liệu (`N2SA-9`, `N2SA-25`–`N2SA-27`, `N2SA-32`, `N2SA-36`) | #16 | 100 |
 
 Ghi chú: PR #15 đóng do xung đột và đã được thay thế bằng các nhánh/PR khác đã gộp vào `main`. Các commit `fe366cc`, `a648bf5` và `154f87f` (dọn file trùng/tạm, cập nhật README và đánh dấu hoàn tất bàn giao) do `chobongvq-ops` đẩy lên `main` để đảm bảo tiến độ trước hạn nộp. Toàn bộ kiểm thử đạt 28/28 pytest pass (`test_history.py` 8/8 pass). Mọi cập nhật mục này đều thực hiện qua Pull Request và có xác nhận của nhóm.
 
