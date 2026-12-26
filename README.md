@@ -145,6 +145,7 @@ Ghi chú: PR #15 đóng do xung đột và đã được thay thế bằng các 
 | `N2SA-35` | Phạm Bá Kiên | Đối chiếu `main.py` và `test_main.py` với luồng thực tế | Done |
 | `N2SA-36` | Tạ Nguyễn Việt Duy | Chạy thực tế ứng dụng web (`app.py`), kiểm tra luồng | Done |
 | `N2SA-37` | Lô Bảo Gia | Rà soát `database.py` và `test_history.py` | Done |
+
 Ghi chú : Tất cả 20 thẻ N2SA-17–N2SA-37 do nhóm trưởng giao, độ ưu tiên Medium, tiến độ 100% Done theo file NhiemvuSafeGuard AI.xlsx và Các thẻ khởi tạo,thiết kế ban đầu như N2SA-1–N2SA-4 đã hoàn tất trên Jira
 
 ## Kiến trúc hệ thống
