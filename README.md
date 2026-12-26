@@ -1,15 +1,86 @@
 ﻿# SafeGuard AI – Trợ Lý Quét Bẫy Hợp Đồng Trọ & Phân Tích Tin Nhắn Lừa Đảo
 
-**NHÓM 25 - N2SA**
+NHÓM 25 
 
-SafeGuard AI là ứng dụng web Flask hỗ trợ sinh viên và người dùng trực tuyến nhận diện rủi ro từ:
+## Giới thiệu
 
-- Hợp đồng thuê trọ có điều khoản bất thường hoặc dấu hiệu bẫy.
-- Tin nhắn giả mạo, lừa đảo tài chính hoặc yêu cầu OTP.
-- Đường link nghi ngờ, link rút gọn, domain giả mạo hoặc địa chỉ IP.
-- Nội dung trích xuất từ TXT, MD, PDF, DOCX và ảnh PNG/JPG/JPEG/WEBP.
+- Nhóm: 25
+- Đề tài: SafeGuard AI – Trợ Lý Quét Bẫy Hợp Đồng Trọ & Phân Tích Tin Nhắn Lừa Đảo
+- Mô tả: SafeGuard AI là ứng dụng web Flask hỗ trợ sinh viên và người dùng trực tuyến nhận diện rủi ro từ hợp đồng thuê trọ có điều khoản bất thường, tin nhắn giả mạo/lừa đảo tài chính hoặc yêu cầu OTP, đường link nghi ngờ (link rút gọn, domain giả mạo, địa chỉ IP) và nội dung trích xuất từ TXT, MD, PDF, DOCX cùng ảnh PNG/JPG/JPEG/WEBP. Kết quả phân tích gồm mức độ rủi ro, danh sách dấu hiệu cảnh báo, điểm rủi ro và gợi ý xử lý an toàn. Các lần kiểm tra được lưu vào SQLite để xem lại lịch sử.
+- Công nghệ: Python, Flask, SQLite, HTML/CSS/JavaScript, Pillow/pytesseract (OCR), unittest/pytest
+- Link Jira: https://chobongvq.atlassian.net/jira/software/projects/N2SA/list
 
-Kết quả phân tích gồm mức độ rủi ro, danh sách dấu hiệu cảnh báo, điểm rủi ro và gợi ý xử lý an toàn. Các lần kiểm tra được lưu vào SQLite để xem lại lịch sử.
+## Cài đặt và chạy
+
+1. Yêu cầu: Python 3.10+ (tích hợp sẵn SQLite3); tùy chọn cài Tesseract OCR nếu sử dụng tính năng `/api/ocr`.
+2. Cài thư viện: `pip install -r requirements.txt`
+3. Tạo cơ sở dữ liệu: Không cần (ứng dụng tự khởi tạo bảng `check_history` trong SQLite khi chạy; không commit file `.db` thực).
+4. Chạy chương trình: `python app.py` (mở trình duyệt tại `http://127.0.0.1:5000`; chạy kiểm thử bằng `python -m unittest discover -v` hoặc `python -m pytest -v`).
+5. Tài khoản dùng thử: Không cần
+
+### Hướng dẫn chi tiết: Clone repository
+
+Mở **Command Prompt** hoặc **PowerShell** tại thư mục muốn lưu dự án:
+
+```powershell
+git clone --branch main [https://github.com/chobongvq-ops/SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o.git](https://github.com/chobongvq-ops/SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o.git)
+cd SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o
+```
+
+### Tạo môi trường ảo và cài requirements
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Nếu PowerShell chặn kích hoạt môi trường ảo:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+```
+
+Không bắt buộc kích hoạt môi trường ảo; có thể gọi trực tiếp:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe app.py
+```
+
+### Chạy trên macOS/Linux
+
+```bash
+git clone --branch main [https://github.com/chobongvq-ops/SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o.git](https://github.com/chobongvq-ops/SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o.git)
+cd SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python app.py
+```
+
+## Thành viên
+
+| Mã SV | Họ và tên | GitHub | Email commit | Vai trò |
+|---|---|---|---|---|
+| 25S1020009 | Trần Lê Hoàng Anh | chobongvq-ops | chobongvq@gmail.com | Nhóm trưởng |
+| [25S1020122] | Tạ Nguyễn Việt Duy | vduy20112007-png | vduy20112007@gmail.com | Thành viên |
+| 25S1020051 | Phạm Bá Kiên | kientuat | phambakien030407@gmail.com | Thành viên |
+| 25S1020123 | Lô Bảo Gia | bgia260107-cmyk | bgia260107@gmail.com | Thành viên |
+
+## Phân công và đóng góp
+
+| Mã SV | Họ và tên | Nhiệm vụ chính | PR tiêu biểu | Đóng góp (%) |
+|---|---|---|---|---|
+| 25S1020009 | Trần Lê Hoàng Anh | Nhóm trưởng: điều phối dự án, thiết lập repo/Jira, xử lý xung đột & gộp PR, hoàn thiện README, dọn file trùng/tạm (`app2.py`, `database2.py`), hỗ trợ chốt bàn giao Sprint 3–5 (`N2SA-17`, `N2SA-18`, `N2SA-36`, `N2SA-37`) | #1, #2, #6, #7, #8, #9, #10, #13, #18, #19, #20 | 100 |
+| [Mã SV Duy] | Tạ Nguyễn Việt Duy | Giao diện web & responsive, route Flask kiểm tra hợp đồng/tin nhắn/link, bộ kiểm thử E2E/UI/upload/OCR/history (`N2SA-5`, `N2SA-6`, `N2SA-19`, `N2SA-20`, `N2SA-24`, `N2SA-28`, `N2SA-33`–`N2SA-35`) | #3, #12, #20 | [số nguyên] |
+| 25S1020051 | Phạm Bá Kiên | Logic phân tích hợp đồng/tin nhắn/link, thuật toán chấm điểm rủi ro, gợi ý an toàn, edge cases, tích hợp `main.py`–`app.py` và unit test (`N2SA-7`, `N2SA-8`, `N2SA-21`–`N2SA-23`, `N2SA-29`–`N2SA-31`) | #4, #5, #11, #14, #17 | [số nguyên] |
+| 25S1020123 | Lô Bảo Gia | SQLite schema `check_history`, lưu/truy vấn/lọc lịch sử (`database.py`), `test_history.py` và kiểm tra roundtrip dữ liệu (`N2SA-9`, `N2SA-25`–`N2SA-27`, `N2SA-32`, `N2SA-36`) | #16 | [số nguyên] |
+
+Ghi chú: PR #15 đóng do xung đột và đã được thay thế bằng các nhánh/PR khác đã gộp vào `main`. Các commit `fe366cc`, `a648bf5` và `154f87f` (dọn file trùng/tạm, cập nhật README và đánh dấu hoàn tất bàn giao) do `chobongvq-ops` đẩy lên `main` để đảm bảo tiến độ trước hạn nộp. Toàn bộ kiểm thử đạt 28/28 pytest pass (`test_history.py` 8/8 pass). Mọi cập nhật mục này đều thực hiện qua Pull Request và có xác nhận của nhóm.
 
 ## 1. Product Backlog
 
@@ -128,66 +199,6 @@ SafeGuard AI được tổ chức theo mô hình web phân tầng nhẹ:
 | `.gitignore` | Loại trừ database/cache; cần bổ sung pattern cho tệp tạm nếu dự án tạo chúng |
 | `database.db` | File DB có trong workspace; không nên commit dữ liệu thực |
 | `safeguard_history.db` | DB lịch sử mặc định của ứng dụng; không nên commit dữ liệu thực |
-
-## Cài đặt và chạy
-
-### 1. Clone repository
-
-Mở **Command Prompt** hoặc **PowerShell** tại thư mục muốn lưu dự án:
-
-```powershell
-git clone --branch main https://github.com/chobongvq-ops/SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o.git
-cd SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o
-```
-
-### 2. Tạo môi trường ảo và cài requirements
-
-```powershell
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-Nếu PowerShell chặn kích hoạt môi trường ảo:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.venv\Scripts\Activate.ps1
-```
-
-Không bắt buộc kích hoạt môi trường ảo; có thể gọi trực tiếp:
-
-```powershell
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe app.py
-```
-
-### 3. Chạy ứng dụng
-
-Sau khi cài dependency:
-
-```powershell
-python app.py
-```
-
-Flask sẽ chạy tại:
-
-```text
-http://127.0.0.1:5000
-```
-
-### Chạy trên macOS/Linux
-
-```bash
-git clone --branch main https://github.com/chobongvq-ops/SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o.git
-cd SafeGuard-AI-Tr-l-Qu-t-B-y-H-p-ng-Tr-Ph-n-T-ch-Tin-Nh-n-L-a-o
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python app.py
-```
 
 ## OCR và Tesseract
 
@@ -309,7 +320,7 @@ Chạy trực tiếp bằng:
 Sửa dòng `app.run(...)` trong `app.py` để đổi sang cổng khác, ví dụ `5001`, rồi mở:
 
 ```text
-http://127.0.0.1:5001
+[http://127.0.0.1:5001](http://127.0.0.1:5001)
 ```
 
 ### OCR báo thiếu Tesseract
@@ -319,9 +330,8 @@ Cài Tesseract OCR, kiểm tra `tesseract` trong `PATH`, hoặc đặt `TESSERAC
 ## Ghi chú bàn giao
 
 - Nhánh bàn giao chính: `main`.
-- N2SA-17–N2SA-32 đã `Done`; N2SA-33–N2SA-37 đang `Done`.
+- N2SA-17–N2SA-37 đã `Done`.
 - Trước khi bàn giao, chạy `python -m unittest discover -v` hoặc `python -m pytest -v`.
 - Chạy `python app.py`, mở `http://127.0.0.1:5000`, rồi kiểm tra luồng tin nhắn, link, hợp đồng, upload/OCR và lịch sử.
 - Kiểm tra `database.py`, schema SQLite và file database trước khi merge.
 - Không commit secret, API key, dữ liệu cá nhân, database thật hoặc file tạm.
-
