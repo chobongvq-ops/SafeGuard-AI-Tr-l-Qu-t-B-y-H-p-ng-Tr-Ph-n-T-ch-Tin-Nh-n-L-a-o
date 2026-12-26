@@ -147,7 +147,7 @@ Ghi chú: PR #15 đóng do xung đột và đã được thay thế bằng các 
 | `N2SA-37` | Lô Bảo Gia | Rà soát `database.py` và `test_history.py` | Done |
 
 Ghi chú : Tất cả 20 thẻ N2SA-17–N2SA-37 do nhóm trưởng giao, độ ưu tiên Medium, tiến độ 100% Done theo file
-(https://docs.google.com/spreadsheets/d/1qlwKasDMPjRuNDvQ3-ZT5SMIQMiDV_MR/edit?usp=drive_link&ouid=116552605576508973604&rtpof=true&sd=true)và Các thẻ khởi tạo,thiết kế ban đầu như N2SA-1–N2SA-4 đã hoàn tất trên Jira
+[(https://docs.google.com/spreadsheets/d/1qlwKasDMPjRuNDvQ3-ZT5SMIQMiDV_MR/edit?usp=drive_link&ouid=116552605576508973604&rtpof=true&sd=true)] và Các thẻ khởi tạo,thiết kế ban đầu như N2SA-1–N2SA-4 đã hoàn tất trên Jira
 
 ## Kiến trúc hệ thống
 
