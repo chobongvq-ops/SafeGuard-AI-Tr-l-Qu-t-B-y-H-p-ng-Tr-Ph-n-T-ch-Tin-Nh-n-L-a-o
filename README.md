@@ -100,53 +100,51 @@ Ghi chú: PR #15 đóng do xung đột và đã được thay thế bằng các 
 
 | Sprint | Mã Jira | Mục tiêu / đầu ra | Trạng thái Jira |
 | :--- | :--- | :--- | :--- |
-| Sprint 1 | `N2SA-17` | Khởi tạo repository, cấu trúc thư mục và quy ước làm việc | Done |
-| Sprint 1 | `N2SA-18` | Thiết lập không gian Jira và Product Backlog ban đầu | Done |
-| Sprint 1 | `N2SA-19` | Xây dựng khung giao diện web và bố cục responsive | Done |
-| Sprint 1 | `N2SA-20` | Thiết lập môi trường Flask và route nền tảng | Done |
-| Sprint 2 | `N2SA-21` | Xây dựng route phân tích tin nhắn | Done |
-| Sprint 2 | `N2SA-22` | Xây dựng route phân tích đường link nghi ngờ | Done |
-| Sprint 2 | `N2SA-23` | Xây dựng route phân tích hợp đồng thuê trọ | Done |
-| Sprint 2 | `N2SA-24` | Kết nối giao diện với API phân tích cơ bản | Done |
-| Sprint 3 | `N2SA-25` | Khởi tạo SQLite và schema lịch sử kiểm tra | Done |
-| Sprint 3 | `N2SA-26` | Lưu lịch sử sau mỗi lần kiểm tra | Done |
-| Sprint 3 | `N2SA-27` | Truy vấn và hiển thị lịch sử kiểm tra | Done |
-| Sprint 3 | `N2SA-28` | Đồng bộ luồng `main.py` – `database.py` – giao diện | Done |
-| Sprint 4 | `N2SA-29` | Hoàn thiện logic chấm điểm rủi ro | Done |
-| Sprint 4 | `N2SA-30` | Sinh gợi ý xử lý và lưu ý an toàn | Done |
-| Sprint 4 | `N2SA-31` | Xử lý edge cases và dữ liệu đầu vào bất thường | Done |
-| Sprint 4 | `N2SA-32` | Mở rộng unit test và kiểm tra hồi quy | Done |
-| Sprint 5 | `N2SA-33` | Tích hợp trích xuất TXT, MD, PDF và DOCX | Done |
-| Sprint 5 | `N2SA-34` | Tích hợp OCR PNG, JPG, JPEG và WEBP | Done |
-| Sprint 5 | `N2SA-35` | Kiểm thử End-to-End các luồng người dùng | Done |
-| Sprint 5 | `N2SA-36` | Kiểm tra toàn vẹn database, dọn tệp tạm và bàn giao | Done |
-| Sprint 5 | `N2SA-37` | Hoàn thiện README, nhánh `main` và ghi chú bàn giao | Done |
+| Sprint 1 | `N2SA-17` | Tích hợp luồng toàn hệ thống, review Pull Request | Done |
+| Sprint 1 | `N2SA-18` | Hoàn thiện form nhập liệu giao diện web | Done |
+| Sprint 1 | `N2SA-19` | Nối hàm phân tích rủi ro (`main.py`) vào route | Done |
+| Sprint 1 | `N2SA-20` | Nối lưu lịch sử SQLite (`database.py`) tự động | Done |
+| Sprint 2 | `N2SA-22` | Tích hợp hoàn chỉnh các luồng xử lý chính | Done |
+| Sprint 2 | `N2SA-23` | Hoàn thiện và nâng cấp giao diện người dùng | Done |
+| Sprint 2 | `N2SA-24` | Bổ sung/tinh chỉnh các chức năng xử lý logic | Done |
+| Sprint 2 | `N2SA-25` | Nâng cấp module `database.py` (tối ưu truy vấn/lưu trữ) | Done |
+| Sprint 3 | `N2SA-26` | Nối ổn định toàn bộ luồng giữa giao diện, API và DB | Done |
+| Sprint 3 | `N2SA-27` | Hoàn chỉnh logic phân tích và chấm điểm rủi ro | Done |
+| Sprint 3 | `N2SA-28` | Chốt luồng lưu trữ và truy xuất lịch sử kiểm tra | Done |
+| Sprint 3 | `N2SA-29` | Hoàn thiện phần hiển thị kết quả phân tích | Done |
+| Sprint 4 | `N2SA-30` | Kiểm thử ca biên payload/API, đồng bộ luồng | Done |
+| Sprint 4 | `N2SA-31` | Xử lý ca biên chấm điểm tin nhắn, link, hợp đồng | Done |
+| Sprint 4 | `N2SA-32` | Kiểm thử ca biên lưu/đọc lịch sử, khởi tạo DB | Done |
+| Sprint 4 | `N2SA-33` | Kiểm thử ca biên UI, trạng thái lỗi/lịch sử | Done |
+| Sprint 5 | `N2SA-34` | Kiểm tra lịch sử commit/PR và trạng thái bàn giao | Done |
+| Sprint 5 | `N2SA-35` | Đối chiếu `main.py` và `test_main.py` với luồng thực tế | Done |
+| Sprint 5 | `N2SA-36` | Chạy thực tế ứng dụng web (`app.py`), kiểm tra luồng | Done |
+| Sprint 5 | `N2SA-37` | Rà soát `database.py` và `test_history.py` | Done |
 
 ## 3. Bảng phân công chi tiết theo Jira
 
 | Mã Jira | Thành viên | Trách nhiệm chính | Trạng thái Jira |
 | :--- | :--- | :--- | :--- |
-| `N2SA-17` | Hoàng Anh Trần Lê | Khởi tạo repository, cấu trúc dự án và quy tắc làm việc | Done |
-| `N2SA-18` | Hoàng Anh Trần Lê | Thiết lập Jira, backlog và điều phối sprint | Done |
-| `N2SA-19` | Tạ Nguyễn Việt Duy | Xây dựng khung giao diện và bố cục responsive | Done |
-| `N2SA-20` | Tạ Nguyễn Việt Duy | Thiết lập Flask, route nền tảng và cấu hình ứng dụng | Done |
-| `N2SA-21` | Kiên Phạm | Xây dựng logic/route phân tích tin nhắn | Done |
-| `N2SA-22` | Kiên Phạm | Xây dựng logic/route phân tích đường link | Done |
-| `N2SA-23` | Kiên Phạm | Xây dựng logic/route phân tích hợp đồng | Done |
-| `N2SA-24` | Tạ Nguyễn Việt Duy | Kết nối giao diện web với API phân tích | Done |
-| `N2SA-25` | Lô Bảo Gia | Khởi tạo SQLite và schema lịch sử | Done |
-| `N2SA-26` | Lô Bảo Gia | Lưu lịch sử kiểm tra và kiểm tra dữ liệu | Done |
-| `N2SA-27` | Lô Bảo Gia | Truy vấn và hiển thị lịch sử kiểm tra | Done |
-| `N2SA-28` | Tạ Nguyễn Việt Duy | Đồng bộ luồng `main.py` – `database.py` – giao diện | Done |
-| `N2SA-29` | Kiên Phạm | Hoàn thiện thuật toán chấm điểm rủi ro | Done |
-| `N2SA-30` | Kiên Phạm | Sinh gợi ý xử lý và lưu ý an toàn | Done |
-| `N2SA-31` | Kiên Phạm | Xử lý edge cases và dữ liệu đầu vào bất thường | Done |
-| `N2SA-32` | Lô Bảo Gia | Mở rộng unit test, hồi quy và kiểm tra dữ liệu | Done |
-| `N2SA-33` | Tạ Nguyễn Việt Duy | Tích hợp tải/trích xuất TXT, MD, PDF, DOCX | Done |
-| `N2SA-34` | Tạ Nguyễn Việt Duy | Tích hợp OCR PNG, JPG, JPEG, WEBP | Done |
-| `N2SA-35` | Tạ Nguyễn Việt Duy | Kiểm thử End-to-End các luồng người dùng | Done |
-| `N2SA-36` | Lô Bảo Gia | Kiểm tra toàn vẹn database, dọn tệp tạm và bàn giao | Done |
-| `N2SA-37` | Hoàng Anh Trần Lê | Hoàn thiện README, nhánh `main` và ghi chú bàn giao | Done |
+| `N2SA-17` | Trần Lê Hoàng Anh | Tích hợp luồng toàn hệ thống, review Pull Request | Done |
+| `N2SA-18` | Tạ Nguyễn Việt Duy | Hoàn thiện form nhập liệu giao diện web | Done |
+| `N2SA-19` | Phạm Bá Kiên | Nối hàm phân tích rủi ro (`main.py`) vào route | Done |
+| `N2SA-20` | Lô Bảo Gia | Nối lưu lịch sử SQLite (`database.py`) tự động | Done |
+| `N2SA-22` | Trần Lê Hoàng Anh | Tích hợp hoàn chỉnh các luồng xử lý chính | Done |
+| `N2SA-23` | Tạ Nguyễn Việt Duy | Hoàn thiện và nâng cấp giao diện người dùng | Done |
+| `N2SA-24` | Phạm Bá Kiên | Bổ sung/tinh chỉnh các chức năng xử lý logic | Done |
+| `N2SA-25` | Lô Bảo Gia | Nâng cấp module `database.py` (tối ưu truy vấn/lưu trữ) | Done |
+| `N2SA-26` | Trần Lê Hoàng Anh | Nối ổn định toàn bộ luồng giữa giao diện, API và DB | Done |
+| `N2SA-27` | Phạm Bá Kiên | Hoàn chỉnh logic phân tích và chấm điểm rủi ro | Done |
+| `N2SA-28` | Lô Bảo Gia | Chốt luồng lưu trữ và truy xuất lịch sử kiểm tra | Done |
+| `N2SA-29` | Tạ Nguyễn Việt Duy | Hoàn thiện phần hiển thị kết quả phân tích | Done |
+| `N2SA-30` | Trần Lê Hoàng Anh | Kiểm thử ca biên payload/API, đồng bộ luồng | Done |
+| `N2SA-31` | Phạm Bá Kiên | Xử lý ca biên chấm điểm tin nhắn, link, hợp đồng | Done |
+| `N2SA-32` | Lô Bảo Gia | Kiểm thử ca biên lưu/đọc lịch sử, khởi tạo DB | Done |
+| `N2SA-33` | Tạ Nguyễn Việt Duy | Kiểm thử ca biên UI, trạng thái lỗi/lịch sử | Done |
+| `N2SA-34` | Trần Lê Hoàng Anh | Kiểm tra lịch sử commit/PR và trạng thái bàn giao | Done |
+| `N2SA-35` | Phạm Bá Kiên | Đối chiếu `main.py` và `test_main.py` với luồng thực tế | Done |
+| `N2SA-36` | Tạ Nguyễn Việt Duy | Chạy thực tế ứng dụng web (`app.py`), kiểm tra luồng | Done |
+| `N2SA-37` | Lô Bảo Gia | Rà soát `database.py` và `test_history.py` | Done |
 
 ## Kiến trúc hệ thống
 
